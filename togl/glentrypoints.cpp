@@ -23,6 +23,7 @@
 
 #ifdef _LINUX
 #include <GL/glx.h>
+#include <dlfcn.h>
 #endif
 // NOTE: This has to be the last file included!
 #include "tier0/memdbgon.h"
@@ -285,12 +286,24 @@ static bool CheckOpenGLExtension_internal(const char *libname, const char *ext, 
 #else
 		if (!ptr)
 		{
-			static CDynamicFunctionOpenGL< true, Display *( APIENTRY *)( ), Display* > glXGetCurrentDisplay( NULL, "glXGetCurrentDisplay");
-			static CDynamicFunctionOpenGL< true, const char *( APIENTRY *)( Display*, int ), const char * > glXQueryExtensionsString( NULL, "glXQueryExtensionsString");
-			if (glXQueryExtensionsString && glXGetCurrentDisplay) 
+			// GLX extensions only apply when the context was created through GLX. Don't resolve these
+			// through SDL_GL_GetProcAddress: under EGL (e.g. SDL on Wayland) glvnd's eglGetProcAddress
+			// returns a GL dispatch stub for any "gl*" name, so the "glX" functions would be bogus and
+			// return garbage. Take the real GLX entry points from libGL, and only if it's already loaded.
+			typedef Display *( *PFN_glXGetCurrentDisplay )( void );
+			typedef const char *( *PFN_glXQueryExtensionsString )( Display *, int );
+			static void *s_hLibGL = dlopen( libname ? libname : "libGL.so.1", RTLD_LAZY | RTLD_NOLOAD );
+			static PFN_glXGetCurrentDisplay glXGetCurrentDisplay = s_hLibGL ? (PFN_glXGetCurrentDisplay) dlsym( s_hLibGL, "glXGetCurrentDisplay" ) : NULL;
+			static PFN_glXQueryExtensionsString glXQueryExtensionsString = s_hLibGL ? (PFN_glXQueryExtensionsString) dlsym( s_hLibGL, "glXQueryExtensionsString" ) : NULL;
+			Display *glxDisplay = (glXQueryExtensionsString && glXGetCurrentDisplay) ? glXGetCurrentDisplay() : NULL;
+			if (glxDisplay)
 			{
-				extensions = glXQueryExtensionsString(glXGetCurrentDisplay(), 0);
-				ptr = strstr(extensions, ext);
+				const char *glxExtensions = glXQueryExtensionsString(glxDisplay, 0);
+				if (glxExtensions)
+				{
+					extensions = glxExtensions;
+					ptr = strstr(extensions, ext);
+				}
 			}
 
 			if (!ptr) 
