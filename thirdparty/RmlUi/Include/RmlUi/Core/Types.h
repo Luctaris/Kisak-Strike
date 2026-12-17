@@ -32,6 +32,7 @@
 #include "../Config/Config.h"
 
 #include <cstdlib>
+#include <cstdint> // newer gcc doesn't auto declare this
 #include <memory>
 
 #include "Traits.h"

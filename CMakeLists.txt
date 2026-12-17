@@ -20,6 +20,10 @@
 cmake_minimum_required(VERSION 3.16)
 project(KisakStrike)
 
+# GCC 16+ defaults to C++20. This forces CMake to pass gcc -std=gnu++17
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_EXTENSIONS ON)
+
 include(kisak-strike-build-options.cmake)
 
 add_subdirectory(appframework)
