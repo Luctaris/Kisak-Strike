@@ -18,8 +18,8 @@ $Include "$SRCDIR\game\server\server_econ_base.vpc" [!$PS3 && !$X360]
 $include "$SRCDIR\game\shared\cstrike15\cstrike15_usermessages_include.vpc"
 $Include "$SRCDIR\game\shared\cstrike15\cstrike15_gcmessages_include.vpc" [!$PS3 && !$X360]
 
-$include "$SRCDIR\external\external.vpc"
-$include "$SRCDIR\external\$EXTERNALCRYPTOPP\external_cryptopp.vpc"
+$include "$SRCDIR\thirdparty\external.vpc"
+$include "$SRCDIR\thirdparty\$EXTERNALCRYPTOPP\external_cryptopp.vpc"
 
 $Configuration
 {

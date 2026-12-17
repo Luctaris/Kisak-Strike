@@ -27,7 +27,7 @@ set(CMAKE_CXX_EXTENSIONS ON)
 include(kisak-strike-build-options.cmake)
 
 add_subdirectory(appframework)
-add_subdirectory(external/crypto++-5.61)
+add_subdirectory(thirdparty/crypto++-5.61)
 add_subdirectory(interfaces)
 add_subdirectory(fgdlib)
 add_subdirectory(gcsdk)

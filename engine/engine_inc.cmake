@@ -19,7 +19,7 @@ include_directories(${ESRCDIR}/audio/private)
 include_directories(${ESRCDIR}/audio/private/snd_op_sys)
 include_directories(${ESRCDIR}/audio/public)
 include_directories(${SRCDIR}/thirdparty/quickhull)
-include_directories(${SRCDIR}/external/crypto++-5.61)
+include_directories(${SRCDIR}/thirdparty/crypto++-5.61)
 if( WINDOWS )
     include_directories(${SRCDIR}/dx9sdk/include)
 endif()
@@ -503,8 +503,8 @@ endif()
 
 if( (LINUXALL AND DEDICATED) OR OSXALL )
     #target_link_libraries(${OUTBINNAME} ${SRCDIR}/lib${PLATSUBDIR}/release/libcryptopp.a)
-    target_link_libraries(${OUTBINNAME} cryptopp-object) #target from /external/cryptopp cmake
+    target_link_libraries(${OUTBINNAME} cryptopp-object) #target from /thirdparty/crypto++-5.61 cmake
 elseif( LINUXALL AND NOT DEDICATED )
     #target_link_libraries(${OUTBINNAME} ${SRCDIR}/lib${PLATSUBDIR}/release/libcryptopp_client.a) #built by us in the setup phase
-    target_link_libraries(${OUTBINNAME} cryptopp-object) #target from /external/cryptopp cmake
+    target_link_libraries(${OUTBINNAME} cryptopp-object) #target from /thirdparty/crypto++-5.61 cmake
 endif()

@@ -9,7 +9,7 @@ $Configuration
 {
 	$Compiler
 	{
-		$AdditionalIncludeDirectories			"$BASE;$SRCDIR\external\$EXTERNALCRYPTOPP"
+		$AdditionalIncludeDirectories			"$BASE;$SRCDIR\thirdparty\$EXTERNALCRYPTOPP"
 	}
 }
 
