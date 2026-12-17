@@ -16,7 +16,9 @@ include(${CMAKE_MODULE_PATH}/source_dll_base.cmake)
 include_directories(${SRCDIR}/engine)
 add_definitions(-DDEDICATED -DLAUNCHERONLY)
 
-if( USE_KISAK_PHYSICS )
+if( USE_BOX3D_PHYSICS )
+    add_definitions(-DUSE_BOX3D_PHYSICS)
+elseif( USE_KISAK_PHYSICS )
     add_definitions(-DUSE_KISAK_PHYSICS)
 endif()
 

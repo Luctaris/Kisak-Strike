@@ -103,8 +103,13 @@ elseif( USE_ROCKETUI )
     add_subdirectory(rocketui)
 endif()
 
+#VPhysics reimplemented on the Box3D physics engine
+if( USE_BOX3D_PHYSICS )
+    add_definitions(-DUSE_BOX3D_PHYSICS)
+    message("Using Open-Source VPhysics-Box3D!\n")
+    add_subdirectory(thirdparty/VPhysics-Box3D-1459086)
 #Frankenstein physics lib sewn together from 3 different leaks by mad scientist lwss
-if( USE_KISAK_PHYSICS )
+elseif( USE_KISAK_PHYSICS )
     add_definitions(-DUSE_KISAK_PHYSICS)
     message("Using Open-Source Kisakstrike Physics rebuild!\n")
     add_subdirectory(ivp/havana/havok/hk_base)

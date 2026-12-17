@@ -2,8 +2,6 @@
 # Options here can be freely changed, however it is recommended to set the options via command line.
 # Example: cmake .. -DUSE_ROCKETUI=1 -DUSE_KISAK_PHYSICS=1 -DDEDICATED=0
 
-
-
 # UI Options
 option(USE_ROCKETUI "Use New Open Source Kisak-Strike RmlUI" ON)
 option(USE_SCALEFORM "Use In-Complete Proprietary Flash UI with blob ( Not Recommended )" OFF)
@@ -15,10 +13,8 @@ Make sure to build with -DDEDICATED=0 once you want a regular client again." OFF
 
 # Physics Options
 option(USE_KISAK_PHYSICS "Use the Open Source Physics Re-Build made for kisak-strike from various leaked sources" OFF)
-# With this OFF, the closed source vphysics blob from Valve will be used instead.
-
-
-
+option(USE_BOX3D_PHYSICS "Use VPhysics-Box3D based on the open source Box3D physics engine" OFF)
+# With both of these OFF, the closed source vphysics blob from Valve will be used instead.
 
 # Kisak-Strike Developer Options
 # (Gamer Tip: use gdb command `b __asan::ReportGenericError` to break on ASAN errors)

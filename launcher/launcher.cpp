@@ -736,7 +736,9 @@ bool CSourceAppSystemGroup::Create()
 		{ LAUNCHER_APPSYSTEM( "filesystem_stdio" ),		XBOXINSTALLER_INTERFACE_VERSION },
 #endif
 		{ LAUNCHER_APPSYSTEM( "inputsystem" ),			INPUTSYSTEM_INTERFACE_VERSION },
-#if defined( USE_KISAK_PHYSICS )
+#if defined( USE_BOX3D_PHYSICS )
+        { LAUNCHER_APPSYSTEM( "vphysics_box3d" ),				VPHYSICS_INTERFACE_VERSION },
+#elif defined( USE_KISAK_PHYSICS )
         { LAUNCHER_APPSYSTEM( "kisakvphysics" ),				VPHYSICS_INTERFACE_VERSION },
 #else
 		{ LAUNCHER_APPSYSTEM( "vphysics" ),				VPHYSICS_INTERFACE_VERSION },

@@ -118,7 +118,7 @@ public:
 
 	inline bool HasElement(const char* pStr) const
 	{
-		return Find(pStr) != UTL_INVAL_SYMBOL;
+		return Find(pStr).IsValid();	// not "!= UTL_INVAL_SYMBOL": ambiguous in C++20
 	}
 	
 	// Remove all symbols in the table.

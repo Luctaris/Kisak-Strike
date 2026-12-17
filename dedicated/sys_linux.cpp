@@ -272,7 +272,9 @@ bool CSys::LoadModules( CDedicatedAppSystemGroup *pAppSystemGroup )
  		{ g_pszengine,								CVAR_QUERY_INTERFACE_VERSION },
 		{ "materialsystem" DLL_EXT_STRING,		MATERIAL_SYSTEM_INTERFACE_VERSION },
 		{ "studiorender" DLL_EXT_STRING,		STUDIO_RENDER_INTERFACE_VERSION },
-#if defined( USE_KISAK_PHYSICS )
+#if defined( USE_BOX3D_PHYSICS )
+		{ "vphysics_box3d" DLL_EXT_STRING,			VPHYSICS_INTERFACE_VERSION },
+#elif defined( USE_KISAK_PHYSICS )
 		{ "kisakvphysics" DLL_EXT_STRING,			VPHYSICS_INTERFACE_VERSION },
 #else
         { "vphysics" DLL_EXT_STRING,			VPHYSICS_INTERFACE_VERSION },

@@ -37,7 +37,9 @@ elseif( USE_ROCKETUI )
     add_definitions(-DINCLUDE_ROCKETUI)
 endif()
 
-if( USE_KISAK_PHYSICS )
+if( USE_BOX3D_PHYSICS )
+    add_definitions(-DUSE_BOX3D_PHYSICS)
+elseif( USE_KISAK_PHYSICS )
     add_definitions(-DUSE_KISAK_PHYSICS)
 endif()
 
