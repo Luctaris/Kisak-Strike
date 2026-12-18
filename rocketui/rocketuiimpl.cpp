@@ -1,4 +1,5 @@
 #include "rocketuiimpl.h"
+#include "tier0/threadtools.h"
 
 #ifdef Debugger
 #undef Debugger
@@ -21,6 +22,19 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR( RocketUIImpl, IRocketUI, ROCKETUI_INTERFACE_V
 ConVar rocket_enable( "rocket_enable", "1", 0, "Enables RocketUI" );
 ConVar rocket_verbose( "rocket_verbose", "0", 0, "Enables more logging" );
 
+CON_COMMAND_F( rocketui_render_stats, "Print RocketUI render statistics (change since the previous call | total): recorded frames, render-thread replays, skipped draws, textures.", FCVAR_NONE )
+{
+    RocketUIImpl::m_Instance.PrintRenderStats();
+}
+
+void RocketUIImpl::PrintRenderStats()
+{
+    const char *ctxName = !m_ctxCurrent ? "none" : ( m_ctxCurrent == m_ctxHud ? "hud" : ( m_ctxCurrent == m_ctxMenu ? "menu" : "?" ) );
+    ConMsg( "[RocketUI] t=%.3f  current context %s  render calls on %s thread  rocket_enable %d\n",
+            Plat_FloatTime(), ctxName, m_bRenderingOffMainThread ? "render" : "main", rocket_enable.GetInt() );
+    ConMsg( "%s", RocketRender::m_Instance.GetStatsText().c_str() );
+}
+
 CON_COMMAND_F( rocket_reload, "Reloads all RocketUI Documents", FCVAR_NONE )
 {
     if( RocketUIImpl::m_Instance.ReloadDocuments() )
@@ -40,7 +54,7 @@ CON_COMMAND_F( rocket_debug, "Open/Close the RocketUI Debugger", FCVAR_NONE )
 
 
 
-RocketUIImpl::RocketUIImpl() { }
+RocketUIImpl::RocketUIImpl() : m_bRenderingOffMainThread( false ) { }
 
 bool RocketUIImpl::Connect(CreateInterfaceFn factory)
 {
@@ -312,8 +326,17 @@ void RocketUIImpl::RunFrame(float time)
     // This is important. Update the current context 1x per frame.
     // This basically needs to be called whenever elements are added/changed/removed
     // I am calling it 1x per frame here instead of all over the place for simplicity and no overlap.
-    if( m_ctxCurrent )
-        m_ctxCurrent->Update();
+    Rml::Context *ctx = m_ctxCurrent;
+    if( ctx )
+    {
+        ctx->Update();
+
+        // RmlUi must only be used from this (main) thread. When the HUD/menu render calls run on
+        // the material system's render thread (queued mode), render the context into a command
+        // list here and let that thread replay it. See rocketrender.h.
+        if( m_bRenderingOffMainThread && rocket_enable.GetBool() )
+            RocketRender::m_Instance.RecordFrame( ctx );
+    }
 }
 
 void RocketUIImpl::DenyInputToGame( bool value, const char *why )
@@ -502,6 +525,11 @@ void RocketUIImpl::RenderHUDFrame()
 
     m_ctxCurrent = m_ctxHud;
 
+    // Queued material system: we are on the render thread and must not touch RmlUi; replay what
+    // RunFrame() recorded. Otherwise (synchronous, level loading) render directly as before.
+    const bool bMainThread = ThreadInMainThread();
+    m_bRenderingOffMainThread = !bMainThread;
+
 #if defined ( DX_TO_GL_ABSTRACTION )
     m_pDevice->SaveGLState();
     RocketRender::m_Instance.PrepareGLState();
@@ -530,7 +558,10 @@ void RocketUIImpl::RenderHUDFrame()
     //m_ctxHud->Update();
     //m_ctxMenu->Update();
 
-    m_ctxHud->Render();
+    if( bMainThread )
+        RocketRender::m_Instance.RenderImmediate( m_ctxHud );
+    else
+        RocketRender::m_Instance.Replay( m_ctxHud );
     //m_ctxMenu->Render();
 
     // Reset stencil to normal
@@ -551,6 +582,11 @@ void RocketUIImpl::RenderMenuFrame()
 
     m_ctxCurrent = m_ctxMenu;
 
+    // Queued material system: we are on the render thread and must not touch RmlUi; replay what
+    // RunFrame() recorded. Otherwise (synchronous, level loading) render directly as before.
+    const bool bMainThread = ThreadInMainThread();
+    m_bRenderingOffMainThread = !bMainThread;
+
 #if defined ( DX_TO_GL_ABSTRACTION )
     m_pDevice->SaveGLState();
     RocketRender::m_Instance.PrepareGLState();
@@ -559,7 +595,10 @@ void RocketUIImpl::RenderMenuFrame()
     //TODO: don't update here. update only after input or new elements
     //m_ctxMenu->Update();
 
-    m_ctxMenu->Render();
+    if( bMainThread )
+        RocketRender::m_Instance.RenderImmediate( m_ctxMenu );
+    else
+        RocketRender::m_Instance.Replay( m_ctxMenu );
 
 #if defined ( DX_TO_GL_ABSTRACTION )
     m_pDevice->RestoreGLState();

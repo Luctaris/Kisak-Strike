@@ -23,9 +23,195 @@
 
 #include <RmlUi/Core.h>
 
+#include <string>
+#include <utility>
+
 RocketRender RocketRender::m_Instance;
 
-RocketRender::RocketRender() { }
+RocketRender::RocketRender()
+    : m_glContext( nullptr ), m_width( 0 ), m_height( 0 ), m_transformEnabled( false ),
+      m_mode( MODE_DEFER ),
+      m_pRecording( &m_frames[0] ), m_pPublished( &m_frames[1] ), m_pRendering( &m_frames[2] ),
+      m_bPublishedNew( false ), m_frameSerial( 0 ), m_nextTexture( 1 ),
+      m_statRecorded( 0 ), m_statOverwritten( 0 ), m_statImmediate( 0 ), m_statTexCreated( 0 ), m_statTexReleased( 0 ),
+      m_statRecGeomLast( 0 ), m_statDocsLast( 0 ), m_curGeometry( 0 ), m_statLast(),
+      m_statReplays( 0 ), m_statReplaysNew( 0 ), m_statReplaysWrongCtx( 0 ), m_statReplaysZero( 0 ),
+      m_statGeomDrawn( 0 ), m_statGeomSkippedTex( 0 ), m_statGLTexCreated( 0 ), m_statGLTexReleased( 0 ),
+      m_statLiveTextures( 0 ), m_statPendingOps( 0 ), m_statReplaySerial( 0 )
+{
+    ResetIntervalStats();
+}
+
+unsigned RocketRender::CountVisibleDocuments( Rml::Context *ctx )
+{
+    unsigned n = 0;
+    for( int i = 0; i < ctx->GetNumDocuments(); i++ )
+    {
+        Rml::ElementDocument *doc = ctx->GetDocument( i );
+        if( doc && doc->IsVisible() )
+            n++;
+    }
+    return n;
+}
+
+void RocketRender::ResetIntervalStats()
+{
+    m_statRecGeomMin = UINT_MAX; m_statRecGeomMax = 0;
+    m_statDocsMin = UINT_MAX; m_statDocsMax = 0;
+    m_statImmGeomMin = UINT_MAX; m_statImmGeomMax = 0;
+    m_statReplayDrawnMin.store( UINT_MAX, std::memory_order_relaxed );
+    m_statReplayDrawnMax.store( 0, std::memory_order_relaxed );
+    m_statLagMax.store( 0, std::memory_order_relaxed );
+}
+
+static void StatMinMax( unsigned v, unsigned &mn, unsigned &mx )
+{
+    if( v < mn ) mn = v;
+    if( v > mx ) mx = v;
+}
+
+//-----------------------------------------------------------------------------
+// Frame recording / replay (see rocketrender.h)
+//-----------------------------------------------------------------------------
+void RocketRender::RecordFrame( Rml::Context *ctx )
+{
+    m_pRecording->Clear();
+    m_pRecording->ctx = ctx;
+    m_pRecording->serial = ++m_frameSerial;
+
+    m_curGeometry = 0;
+    m_mode = MODE_RECORD;
+    ctx->Render();
+    m_mode = MODE_DEFER;
+
+    m_statRecorded++;
+    m_statRecGeomLast = m_curGeometry;
+    StatMinMax( m_curGeometry, m_statRecGeomMin, m_statRecGeomMax );
+    m_statDocsLast = CountVisibleDocuments( ctx );
+    StatMinMax( m_statDocsLast, m_statDocsMin, m_statDocsMax );
+
+    std::lock_guard<std::mutex> lock( m_mutex );
+    if( m_bPublishedNew )
+        m_statOverwritten++;    // the render thread never saw the previous frame
+    std::swap( m_pRecording, m_pPublished );
+    m_bPublishedNew = true;
+}
+
+void RocketRender::Replay( Rml::Context *ctx )
+{
+    bool bNew = false;
+    unsigned latestSerial;
+    {
+        std::lock_guard<std::mutex> lock( m_mutex );
+        if( m_bPublishedNew )
+        {
+            std::swap( m_pPublished, m_pRendering );
+            m_bPublishedNew = false;
+            bNew = true;
+        }
+        latestSerial = m_frameSerial;   // read under the lock that RecordFrame publishes with
+    }
+
+    RunTextureOps( m_pRendering->serial, false );
+
+    const Frame_t &frame = *m_pRendering;
+    m_statReplays.fetch_add( 1, std::memory_order_relaxed );
+    if( bNew )
+        m_statReplaysNew.fetch_add( 1, std::memory_order_relaxed );
+    m_statReplaySerial.store( frame.serial, std::memory_order_relaxed );
+    const unsigned lag = latestSerial > frame.serial ? latestSerial - frame.serial : 0;
+    if( lag > m_statLagMax.load( std::memory_order_relaxed ) )
+        m_statLagMax.store( lag, std::memory_order_relaxed );
+
+    if( frame.ctx != ctx )
+    {
+        m_statReplaysWrongCtx.fetch_add( 1, std::memory_order_relaxed );
+        return;
+    }
+
+    unsigned drawn = 0;
+
+    for( const DrawCmd_t &cmd : frame.cmds )
+    {
+        switch( cmd.type )
+        {
+            case DrawCmd_t::GEOMETRY:
+                if( GL_RenderGeometry( &frame.vertices[cmd.firstVertex], &frame.indices[cmd.firstIndex], cmd.numIndices, cmd.texture, cmd.tx, cmd.ty ) )
+                    drawn++;
+                break;
+            case DrawCmd_t::SCISSOR_ENABLE:
+                GL_EnableScissorRegion( cmd.x != 0 );
+                break;
+            case DrawCmd_t::SCISSOR_RECT:
+                GL_SetScissorRegion( cmd.x, cmd.y, cmd.w, cmd.h );
+                break;
+            case DrawCmd_t::TRANSFORM:
+                GL_SetTransform( cmd.x ? &frame.matrices[cmd.matrix] : nullptr );
+                break;
+        }
+    }
+
+    m_statGeomDrawn.fetch_add( drawn, std::memory_order_relaxed );
+    if( drawn == 0 )
+        m_statReplaysZero.fetch_add( 1, std::memory_order_relaxed );
+    if( drawn < m_statReplayDrawnMin.load( std::memory_order_relaxed ) )
+        m_statReplayDrawnMin.store( drawn, std::memory_order_relaxed );
+    if( drawn > m_statReplayDrawnMax.load( std::memory_order_relaxed ) )
+        m_statReplayDrawnMax.store( drawn, std::memory_order_relaxed );
+}
+
+void RocketRender::RenderImmediate( Rml::Context *ctx )
+{
+    // Everything recorded so far is obsolete for this (GL-owning) thread: apply all texture ops.
+    RunTextureOps( 0, true );
+
+    m_curGeometry = 0;
+    m_mode = MODE_IMMEDIATE;
+    ctx->Render();
+    m_mode = MODE_DEFER;
+
+    m_statImmediate++;
+    StatMinMax( m_curGeometry, m_statImmGeomMin, m_statImmGeomMax );
+}
+
+void RocketRender::QueueTextureOp( TextureOp_t &&op )
+{
+    std::lock_guard<std::mutex> lock( m_mutex );
+    m_textureOps.push_back( std::move( op ) );
+}
+
+// GL thread. Creates are always run; a release is run once the frame being replayed is newer
+// than any frame that could still draw with the texture (or always, with bAll).
+void RocketRender::RunTextureOps( unsigned replaySerial, bool bAll )
+{
+    {
+        std::lock_guard<std::mutex> lock( m_mutex );
+        if( m_textureOps.empty() )
+            return;
+        m_textureOpsWork.swap( m_textureOps );
+    }
+
+    std::vector<TextureOp_t> keep;
+    for( TextureOp_t &op : m_textureOpsWork )
+    {
+        if( op.create )
+            GL_CreateTexture( op.handle, op.pixels.data(), op.width, op.height );
+        else if( bAll || op.serial < replaySerial )
+            GL_ReleaseTexture( op.handle );
+        else
+            keep.push_back( std::move( op ) );
+    }
+    m_textureOpsWork.clear();
+
+    if( !keep.empty() )
+    {
+        std::lock_guard<std::mutex> lock( m_mutex );
+        // Releases kept back go first: anything queued meanwhile came after them.
+        for( TextureOp_t &op : m_textureOps )
+            keep.push_back( std::move( op ) );
+        m_textureOps.swap( keep );
+    }
+}
 
 void RocketRender::PrepareGLState()
 {
@@ -100,10 +286,49 @@ void RocketRender::PrepareGLState()
 void RocketRender::RenderGeometry( Rml::Vertex *vertices, int num_vertices, int *indices, int num_indices,
                                    Rml::TextureHandle texture, const Rml::Vector2f &translation )
 {
-    RMLUI_UNUSED(num_vertices);
+    if( m_mode == MODE_IMMEDIATE )
+    {
+        if( GL_RenderGeometry( vertices, indices, num_indices, texture, translation.x, translation.y ) )
+            m_curGeometry++;
+    }
+    else if( m_mode == MODE_RECORD )
+    {
+        m_curGeometry++;
+        Frame_t &f = *m_pRecording;
+        DrawCmd_t cmd = {};
+        cmd.type = DrawCmd_t::GEOMETRY;
+        cmd.texture = texture;
+        cmd.tx = translation.x;
+        cmd.ty = translation.y;
+        cmd.firstVertex = (unsigned)f.vertices.size();
+        cmd.numVertices = (unsigned)num_vertices;
+        cmd.firstIndex = (unsigned)f.indices.size();
+        cmd.numIndices = (unsigned)num_indices;
+        f.vertices.insert( f.vertices.end(), vertices, vertices + num_vertices );
+        f.indices.insert( f.indices.end(), indices, indices + num_indices );
+        f.cmds.push_back( cmd );
+    }
+}
+
+bool RocketRender::GL_RenderGeometry( const Rml::Vertex *vertices, const int *indices, int num_indices,
+                                      Rml::TextureHandle texture, float tx, float ty )
+{
+    GLuint glTexture = 0;
+    if( texture )
+    {
+        auto it = m_glTextures.find( texture );
+        if( it == m_glTextures.end() )
+        {
+            // already released (stale frame) or never created
+            m_statGeomSkippedTex.fetch_add( 1, std::memory_order_relaxed );
+            return false;
+        }
+        glTexture = it->second;
+    }
+
     glPushMatrix();
 
-    glTranslatef(translation.x, translation.y, 0);
+    glTranslatef(tx, ty, 0);
 
     glVertexPointer(2, GL_FLOAT, sizeof(Rml::Vertex), &vertices[0].position);
     glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(Rml::Vertex), &vertices[0].colour);
@@ -116,7 +341,7 @@ void RocketRender::RenderGeometry( Rml::Vertex *vertices, int num_vertices, int 
     else
     {
         glEnable(GL_TEXTURE_2D);
-        glBindTexture(GL_TEXTURE_2D, (GLuint) texture);
+        glBindTexture(GL_TEXTURE_2D, glTexture);
         glEnableClientState(GL_TEXTURE_COORD_ARRAY);
         glTexCoordPointer(2, GL_FLOAT, sizeof(Rml::Vertex), &vertices[0].tex_coord);
     }
@@ -124,6 +349,7 @@ void RocketRender::RenderGeometry( Rml::Vertex *vertices, int num_vertices, int 
     glDrawElements(GL_TRIANGLES, num_indices, GL_UNSIGNED_INT, indices);
 
     glPopMatrix();
+    return true;
 }
 
 
@@ -134,6 +360,21 @@ Rml::CompiledGeometryHandle RocketRender::CompileGeometry(Rml::Vertex *vertices,
 
 // Called by RmlUi when it wants to enable or disable scissoring to clip content.
 void RocketRender::EnableScissorRegion(bool enable)
+{
+    if( m_mode == MODE_IMMEDIATE )
+    {
+        GL_EnableScissorRegion( enable );
+    }
+    else if( m_mode == MODE_RECORD )
+    {
+        DrawCmd_t cmd = {};
+        cmd.type = DrawCmd_t::SCISSOR_ENABLE;
+        cmd.x = enable ? 1 : 0;
+        m_pRecording->cmds.push_back( cmd );
+    }
+}
+
+void RocketRender::GL_EnableScissorRegion(bool enable)
 {
     if (enable) {
         if (!m_transformEnabled) {
@@ -151,6 +392,21 @@ void RocketRender::EnableScissorRegion(bool enable)
 
 // Called by RmlUi when it wants to change the scissor region.
 void RocketRender::SetScissorRegion(int x, int y, int width, int height)
+{
+    if( m_mode == MODE_IMMEDIATE )
+    {
+        GL_SetScissorRegion( x, y, width, height );
+    }
+    else if( m_mode == MODE_RECORD )
+    {
+        DrawCmd_t cmd = {};
+        cmd.type = DrawCmd_t::SCISSOR_RECT;
+        cmd.x = x; cmd.y = y; cmd.w = width; cmd.h = height;
+        m_pRecording->cmds.push_back( cmd );
+    }
+}
+
+void RocketRender::GL_SetScissorRegion(int x, int y, int width, int height)
 {
     if (!m_transformEnabled) {
         glScissor(x, y, width, height);
@@ -290,44 +546,177 @@ bool RocketRender::LoadTexture(Rml::TextureHandle &texture_handle, Rml::Vector2i
 
 bool RocketRender::GenerateTexture(Rml::TextureHandle &texture_handle, const Rml::byte *source, const Rml::Vector2i &source_dimensions)
 {
+    if( source_dimensions.x <= 0 || source_dimensions.y <= 0 )
+        return false;
+
+    texture_handle = m_nextTexture++;
+    m_statTexCreated++;
+
+    if( m_mode == MODE_IMMEDIATE )
+    {
+        GL_CreateTexture( texture_handle, source, source_dimensions.x, source_dimensions.y );
+        return true;
+    }
+
+    TextureOp_t op;
+    op.create = true;
+    op.handle = texture_handle;
+    op.width = source_dimensions.x;
+    op.height = source_dimensions.y;
+    op.pixels.assign( source, source + (size_t)source_dimensions.x * source_dimensions.y * 4 );
+    op.serial = 0;
+    QueueTextureOp( std::move( op ) );
+    return true;
+}
+
+void RocketRender::ReleaseTexture(Rml::TextureHandle texture)
+{
+    m_statTexReleased++;
+    if( m_mode == MODE_IMMEDIATE )
+    {
+        GL_ReleaseTexture( texture );
+        return;
+    }
+
+    TextureOp_t op;
+    op.create = false;
+    op.handle = texture;
+    op.width = op.height = 0;
+    op.serial = m_frameSerial;   // frames up to this one may still draw with it
+    QueueTextureOp( std::move( op ) );
+}
+
+void RocketRender::GL_CreateTexture( Rml::TextureHandle handle, const unsigned char *pixels, int width, int height )
+{
     GLuint texture_id = 0;
     glGenTextures(1, &texture_id);
     if (texture_id == 0)
     {
         fprintf(stdout,"Failed to generate textures\n");
-        return false;
+        return;
     }
 
     glBindTexture(GL_TEXTURE_2D, texture_id);
 
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, source_dimensions.x, source_dimensions.y, 0, GL_RGBA, GL_UNSIGNED_BYTE, source);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
-    texture_handle = (Rml::TextureHandle) texture_id;
-
-    return true;
+    m_glTextures[handle] = texture_id;
+    m_statGLTexCreated.fetch_add( 1, std::memory_order_relaxed );
+    m_statLiveTextures.store( (unsigned)m_glTextures.size(), std::memory_order_relaxed );
 }
 
-void RocketRender::ReleaseTexture(Rml::TextureHandle texture)
+void RocketRender::GL_ReleaseTexture( Rml::TextureHandle handle )
 {
-    glDeleteTextures(1, (GLuint*) &texture);
+    auto it = m_glTextures.find( handle );
+    if( it == m_glTextures.end() )
+        return;
+    GLuint texture_id = it->second;
+    glDeleteTextures(1, &texture_id);
+    m_glTextures.erase( it );
+    m_statGLTexReleased.fetch_add( 1, std::memory_order_relaxed );
+    m_statLiveTextures.store( (unsigned)m_glTextures.size(), std::memory_order_relaxed );
+}
+
+//-----------------------------------------------------------------------------
+// rocketui_render_stats
+//-----------------------------------------------------------------------------
+std::string RocketRender::GetStatsText()
+{
+    enum { REC, OVERW, IMM, TEXC, TEXR, REP, REPNEW, REPWRONG, REPZERO, DRAWN, SKIPTEX, GLTEXC, GLTEXR, NUM };
+    uint64_t now[NUM];
+    now[REC] = m_statRecorded;          now[OVERW] = m_statOverwritten;     now[IMM] = m_statImmediate;
+    now[TEXC] = m_statTexCreated;       now[TEXR] = m_statTexReleased;
+    now[REP] = m_statReplays.load();    now[REPNEW] = m_statReplaysNew.load();
+    now[REPWRONG] = m_statReplaysWrongCtx.load(); now[REPZERO] = m_statReplaysZero.load();
+    now[DRAWN] = m_statGeomDrawn.load(); now[SKIPTEX] = m_statGeomSkippedTex.load();
+    now[GLTEXC] = m_statGLTexCreated.load(); now[GLTEXR] = m_statGLTexReleased.load();
+
+    uint64_t d[NUM];
+    for( int i = 0; i < NUM; i++ )
+        d[i] = now[i] - m_statLast.v[i];
+
+    unsigned pending;
+    {
+        std::lock_guard<std::mutex> lock( m_mutex );
+        pending = (unsigned)m_textureOps.size();
+    }
+    auto mm = []( unsigned mn, unsigned mx ) -> std::string {
+        if( mn == UINT_MAX ) return std::string( "-" );
+        return std::to_string( mn ) + ".." + std::to_string( mx );
+    };
+    const unsigned repMin = m_statReplayDrawnMin.load(), repMax = m_statReplayDrawnMax.load();
+
+    char buf[1024];
+    snprintf( buf, sizeof( buf ),
+        "rocketui_render_stats (since last call | total)\n"
+        "  record (main thread):   frames %llu | %llu   overwritten before replay %llu | %llu\n"
+        "                          geometry/frame %s (last %u)   visible docs %s (last %u)\n"
+        "  replay (render thread): replays %llu | %llu   with new frame %llu   wrong context %llu | %llu   drew nothing %llu | %llu\n"
+        "                          drawn/replay %s   skipped (no texture) %llu | %llu   lag max %u frames   last serial %u (recorded %u)\n"
+        "  immediate (main):       renders %llu | %llu   geometry/render %s\n"
+        "  textures:               created %llu | %llu   released %llu | %llu   GL created %llu   GL released %llu   live %u   pending ops %u\n",
+        (unsigned long long)d[REC], (unsigned long long)now[REC], (unsigned long long)d[OVERW], (unsigned long long)now[OVERW],
+        mm( m_statRecGeomMin, m_statRecGeomMax ).c_str(), m_statRecGeomLast, mm( m_statDocsMin, m_statDocsMax ).c_str(), m_statDocsLast,
+        (unsigned long long)d[REP], (unsigned long long)now[REP], (unsigned long long)d[REPNEW],
+        (unsigned long long)d[REPWRONG], (unsigned long long)now[REPWRONG], (unsigned long long)d[REPZERO], (unsigned long long)now[REPZERO],
+        mm( repMin, repMax ).c_str(), (unsigned long long)d[SKIPTEX], (unsigned long long)now[SKIPTEX], m_statLagMax.load(),
+        m_statReplaySerial.load(), m_frameSerial,
+        (unsigned long long)d[IMM], (unsigned long long)now[IMM], mm( m_statImmGeomMin, m_statImmGeomMax ).c_str(),
+        (unsigned long long)d[TEXC], (unsigned long long)now[TEXC], (unsigned long long)d[TEXR], (unsigned long long)now[TEXR],
+        (unsigned long long)now[GLTEXC], (unsigned long long)now[GLTEXR], m_statLiveTextures.load(), pending );
+    for( int i = 0; i < NUM; i++ )
+        m_statLast.v[i] = now[i];
+    ResetIntervalStats();
+    return std::string( buf );
 }
 
 void RocketRender::SetTransform(const Rml::Matrix4f *transform)
 {
-    m_transformEnabled = (bool)transform;
-
+    float columnMajor[16];
     if (transform)
     {
+        // Same conversion as before: GL wants column-major.
         if (std::is_same<Rml::Matrix4f, Rml::ColumnMajorMatrix4f>::value)
-            glLoadMatrixf(transform->data());
-        else if (std::is_same<Rml::Matrix4f, Rml::RowMajorMatrix4f>::value)
-            glLoadMatrixf(transform->Transpose().data());
+        {
+            memcpy( columnMajor, transform->data(), sizeof( columnMajor ) );
+        }
+        else
+        {
+            const Rml::Matrix4f transposed = transform->Transpose();
+            memcpy( columnMajor, transposed.data(), sizeof( columnMajor ) );
+        }
     }
+
+    if( m_mode == MODE_IMMEDIATE )
+    {
+        GL_SetTransform( transform ? columnMajor : nullptr );
+    }
+    else if( m_mode == MODE_RECORD )
+    {
+        Frame_t &f = *m_pRecording;
+        DrawCmd_t cmd = {};
+        cmd.type = DrawCmd_t::TRANSFORM;
+        cmd.x = transform ? 1 : 0;
+        if( transform )
+        {
+            cmd.matrix = (unsigned)f.matrices.size();
+            f.matrices.insert( f.matrices.end(), columnMajor, columnMajor + 16 );
+        }
+        f.cmds.push_back( cmd );
+    }
+}
+
+void RocketRender::GL_SetTransform( const float *columnMajor )
+{
+    m_transformEnabled = columnMajor != nullptr;
+
+    if (columnMajor)
+        glLoadMatrixf(columnMajor);
     else
         glLoadIdentity();
 }

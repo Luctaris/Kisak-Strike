@@ -54,6 +54,7 @@ protected:
     Rml::Context        *m_ctxMenu;
     Rml::Context        *m_ctxHud;
     Rml::Context        *m_ctxCurrent; //Pointer to Hud or Menu
+    volatile bool        m_bRenderingOffMainThread; // last RenderHUDFrame/RenderMenuFrame ran on the render thread
 
     bool                m_isDebuggerOpen;
 
@@ -116,6 +117,8 @@ public:
     // Rendering
     virtual void RenderHUDFrame();
     virtual void RenderMenuFrame();
+
+    void PrintRenderStats();   // rocketui_render_stats
 
     // Access to the actual contexts.
     virtual Rml::Context* AccessHudContext();
