@@ -1002,6 +1002,22 @@ void CSDLMgr::OnFrameRendered()
 {
 	SDLAPP_FUNC;
 
+	// Only accept text input while a cursor is up (menus, console, chat: anywhere text can be typed).
+	// SDL2 leaves text input on all the time, which on Wayland makes the compositor's input method
+	// treat the game as a text field during gameplay: e.g. KDE Plasma's press-and-hold accent popup
+	// grabs held movement keys (a, s, d...) and the game sees them released immediately.
+	bool bWantTextInput = m_bCursorVisible;
+#if WITH_OVERLAY_CURSOR_VISIBILITY_WORKAROUND
+	bWantTextInput = bWantTextInput || m_nForceCursorVisible;
+#endif
+	if ( bWantTextInput != ( SDL_IsTextInputActive() == SDL_TRUE ) )
+	{
+		if ( bWantTextInput )
+			SDL_StartTextInput();
+		else
+			SDL_StopTextInput();
+	}
+
 	if ( !m_bHasFocus )
 	{
 		return;
