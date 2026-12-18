@@ -655,6 +655,16 @@ void CHostState::State_Run( float frameTime )
 void CHostState::State_GameShutdown()
 {
 	materials->OnDebugEvent( "CHostState::State_GameShutdown" );
+
+#if !defined( DEDICATED )
+	// Run the material system synchronously while the level is torn down, as level loading
+	// does (SCR_BeginLoadingPlaque). Otherwise every static prop's color mesh queues
+	// BeginRender/DestroyStaticMesh/EndRender with no frame to flush them, the 2 MB call queue
+	// fills up on maps with many static props, and the next queued call crashes on a NULL
+	// allocation (e.g. "quit" after changelevel to de_inferno). Map load re-enables it.
+	Host_AllowQueuedMaterialSystem( false );
+#endif
+
 	if ( serverGameDLL )
 	{
 		Steam3Server().NotifyOfLevelChange();
