@@ -287,6 +287,21 @@ void RocketRender::PrepareGLState()
 
 }
 
+void RocketRender::FinishGLState()
+{
+    // The fixed-function arrays we draw with point into our own frame memory. Nothing in togl turns them
+    // off (it only resets the generic attribs), and Mesa's glthread uploads every enabled client array for
+    // the whole vertex range of each later draw, whether the shader reads it or not: togl's next big draw
+    // then copies e.g. 49151 * sizeof(Rml::Vertex) bytes from our ~30 KB vertex buffer and segfaults.
+    glDisableClientState(GL_VERTEX_ARRAY);
+    glDisableClientState(GL_COLOR_ARRAY);
+    glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+    glVertexPointer(4, GL_FLOAT, 0, nullptr);
+    glColorPointer(4, GL_FLOAT, 0, nullptr);
+    glTexCoordPointer(4, GL_FLOAT, 0, nullptr);
+    glDisable(GL_TEXTURE_2D);
+}
+
 void RocketRender::RenderGeometry( Rml::Vertex *vertices, int num_vertices, int *indices, int num_indices,
                                    Rml::TextureHandle texture, const Rml::Vector2f &translation )
 {

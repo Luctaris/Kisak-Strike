@@ -122,6 +122,9 @@ public:
     RocketRender();
 
     void PrepareGLState();
+    /// Undo the client-array state PrepareGLState()/GL_RenderGeometry() leave behind; call before
+    /// togl's RestoreGLState(), which doesn't know about the fixed-function arrays.
+    void FinishGLState();
 
     /// Main thread: render ctx into a command list for Replay().
     void RecordFrame( Rml::Context *ctx );

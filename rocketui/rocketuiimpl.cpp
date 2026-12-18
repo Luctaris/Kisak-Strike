@@ -571,6 +571,7 @@ void RocketUIImpl::RenderHUDFrame()
     //FinishDrawing();
 
 #if defined ( DX_TO_GL_ABSTRACTION )
+    RocketRender::m_Instance.FinishGLState();
     m_pDevice->RestoreGLState();
 #endif
 }
@@ -601,6 +602,7 @@ void RocketUIImpl::RenderMenuFrame()
         RocketRender::m_Instance.Replay( m_ctxMenu );
 
 #if defined ( DX_TO_GL_ABSTRACTION )
+    RocketRender::m_Instance.FinishGLState();
     m_pDevice->RestoreGLState();
 #endif
 }
