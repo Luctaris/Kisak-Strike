@@ -3329,6 +3329,12 @@ void CMatSystemSurface::SetCursor(HCursor hCursor)
 	if ( IsCursorLocked() )
 		return;
 
+	// While a popup needs the mouse (e.g. the console over the game), don't let a panel with no cursor
+	// (the engine's fullscreen root panels use dc_none) hide it. Otherwise CalculateMouseVisible() sets
+	// the arrow, the panel under the mouse sets dc_none, and the cursor flickers/warps every frame.
+	if ( hCursor == vgui::dc_none && m_bNeedsMouse )
+		hCursor = vgui::dc_arrow;
+
 	if ( _currentCursor != hCursor )
 	{
 		_currentCursor = hCursor;
