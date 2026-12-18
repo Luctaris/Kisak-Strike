@@ -215,6 +215,10 @@ void RocketRender::RunTextureOps( unsigned replaySerial, bool bAll )
 
 void RocketRender::PrepareGLState()
 {
+    // We draw with the fixed-function pipeline: unbind togl's GLSL program. togl leaves the last one bound
+    // (e.g. the VGUI text shader when ent_text overlays are on screen), and drawing through it makes the HUD
+    // vanish. RestoreGLState() -> ForceFlushStates() nulls togl's program record, so it rebinds on its next draw.
+    glUseProgram(0);
     glActiveTexture(GL_TEXTURE0);
     glDisable(GL_CULL_FACE);
 
