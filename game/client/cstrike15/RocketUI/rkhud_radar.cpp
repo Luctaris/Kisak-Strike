@@ -148,8 +148,13 @@ void RkHudRadar::UpdateRadarFrame()
         return;
 
     // observing someone? switch to that player.
+    // The observer target can be null for a moment (e.g. right after death): keep the local player then.
     if( activePlayer->IsObserver() && (activePlayer->GetObserverMode() == OBS_MODE_IN_EYE || activePlayer->GetObserverMode() == OBS_MODE_CHASE) )
-        activePlayer = ToCSPlayer(activePlayer->GetObserverTarget());
+    {
+        C_CSPlayer *target = ToCSPlayer(activePlayer->GetObserverTarget());
+        if( target )
+            activePlayer = target;
+    }
 
     float currTime = gpGlobals->curtime;
 
