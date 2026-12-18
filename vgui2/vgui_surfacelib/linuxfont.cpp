@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <limits.h>
 #include <malloc.h>
 #include <tier0/dbg.h>
 #include <vgui/ISurface.h>
@@ -76,6 +77,8 @@ m_ExtendedKernedABCWidthsCache( 256, 0, &ExtendedKernedABCWidthsCacheLessFunc )
 	m_iWeight = 0;
 	m_iFlags = 0;
 	m_iMaxCharWidth = 0;
+	m_iAscent = 0;
+	m_iGlyphShift = 0;
 	m_bAntiAliased = false;
 	m_bUnderlined = false;
 	m_iBlur = 0;
@@ -339,6 +342,44 @@ void CLinuxFont::InitMetrics()
 	const int fxpHeight = face->size->metrics.height + INT_2FIXED6( m_iDropShadowOffset + 2 * m_iOutlineSize );
 	m_iHeight = FIXED6_2INT( fxpHeight );
 
+	// Choose how far to move every glyph up in its cell. A glyph's natural row is
+	// ( ascent - bitmap_top ), but the cell (the rounded line height) can be a row short of
+	// what the tallest glyphs plus the deepest descenders need. Moving all glyphs up by the
+	// same amount keeps them on one baseline; any glyph that still does not fit gets clamped
+	// into the cell (lifted or top-clipped) and is then off the baseline. Measure the ASCII
+	// glyphs and pick the shift that leaves the fewest such glyphs, the smallest on a tie.
+	// (The original code moved every glyph up one row except those already touching the
+	// ascent line, which put i, l, d, b, h, k, f and brackets a row below the rest in fonts
+	// such as Lucida Console.)
+	{
+		int nSkip[127 - 33], nRows[127 - 33], nGlyphs = 0, nMaxShift = 0;
+		for ( int ch = 33; ch < 127; ch++ )
+		{
+			if ( FT_Load_Char( face, ch, FT_LOAD_RENDER ) || face->glyph->bitmap.rows == 0 )
+				continue;
+			nSkip[nGlyphs] = m_iAscent - face->glyph->bitmap_top;
+			nRows[nGlyphs] = face->glyph->bitmap.rows;
+			nMaxShift = MAX( nMaxShift, nSkip[nGlyphs] + nRows[nGlyphs] - GetGlyphCellLimit() );
+			nGlyphs++;
+		}
+		m_iGlyphShift = 0;
+		int nBestUneven = INT_MAX;
+		for ( int nShift = 0; nShift <= nMaxShift; nShift++ )
+		{
+			int nUneven = 0;
+			for ( int i = 0; i < nGlyphs; i++ )
+			{
+				if ( PlaceGlyphRow( nSkip[i], nRows[i], nShift ) != nSkip[i] - nShift )
+					nUneven++;
+			}
+			if ( nUneven < nBestUneven )
+			{
+				nBestUneven = nUneven;
+				m_iGlyphShift = nShift;
+			}
+		}
+	}
+
 	// calculate our gaussian distribution for if we're blurred
 	if (m_iBlur > 1)
 	{
@@ -353,6 +394,32 @@ void CLinuxFont::InitMetrics()
 			m_pGaussianDistribution[x] *= 1;
 		}
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: rows of the cell a glyph's own pixels may use; the drop shadow and the
+//          outline need the rest at the bottom
+//-----------------------------------------------------------------------------
+int CLinuxFont::GetGlyphCellLimit() const
+{
+	return MAX( m_iHeight - m_iDropShadowOffset - m_iOutlineSize, 1 );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: first cell row for a glyph nRows tall whose natural row is nSkipRows
+//          (ascent - bitmap_top), after moving it up by nShift. A glyph that would
+//          run past the bottom is lifted until it fits; a negative result means the
+//          top -result rows are clipped.
+//-----------------------------------------------------------------------------
+int CLinuxFont::PlaceGlyphRow( int nSkipRows, int nRows, int nShift ) const
+{
+	int nRow = nSkipRows - nShift;
+	const int nLimit = GetGlyphCellLimit();
+	if ( nRow + nRows > nLimit )
+		nRow = nLimit - nRows;
+	if ( nRow < 0 && nSkipRows - nShift >= 0 )
+		nRow = 0;   // taller than the cell: keep the top, clip the bottom
+	return nRow;
 }
 
 //-----------------------------------------------------------------------------
@@ -380,22 +447,33 @@ void CLinuxFont::GetCharRGBA(wchar_t ch, int rgbaWide, int rgbaTall, unsigned ch
 	}
 
 	FT_GlyphSlot slot = face->glyph;
-	uint32 nSkipRows = ( m_iAscent - slot->bitmap_top );
-	if ( nSkipRows )
-       nSkipRows--;
-	if ( nSkipRows > rgbaTall )
+	FT_Bitmap bitmap = face->glyph->bitmap;
+
+	// Row of the cell the glyph starts at: its natural row (ascent - bitmap_top), moved up by
+	// the font's m_iGlyphShift and clamped into the cell (see InitMetrics). A glyph poking
+	// above the cell is clipped at its top instead of being dropped.
+	int nSkipRows = PlaceGlyphRow( m_iAscent - slot->bitmap_top, (int)bitmap.rows, m_iGlyphShift );
+	int nFirstGlyphRow = 0;
+	if ( nSkipRows < 0 )
+	{
+		nFirstGlyphRow = -nSkipRows;
+		nSkipRows = 0;
+	}
+	if ( nSkipRows >= rgbaTall )
 		return;
 
 	unsigned char *rgba = prgba + ( nSkipRows * rgbaWide * 4 );
-	FT_Bitmap bitmap = face->glyph->bitmap;
 
-	Assert( bitmap.rows <= rgbaTall );
-	Assert( rgbaWide >= bitmap.width + m_iBlur );
+	Assert( (int)bitmap.rows <= rgbaTall );
+	Assert( rgbaWide >= (int)bitmap.width + m_iBlur );
 	if ( bitmap.width == 0 )
 		return;
 
+	// Never write past the bottom of the cell
+	const int nRows = MIN( (int)bitmap.rows - nFirstGlyphRow, rgbaTall - nSkipRows );
+
 	/* now draw to our target surface */
-	for ( int y = 0; y < MIN( bitmap.rows, rgbaTall ); y++ )
+	for ( int y = nFirstGlyphRow; y < nFirstGlyphRow + nRows; y++ )
 	{
 		for ( int x = 0; x < bitmap.width; x++ )
 		{

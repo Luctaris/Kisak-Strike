@@ -91,6 +91,7 @@ protected:
         int m_iHeight;
         int m_iMaxCharWidth;
         int m_iAscent;
+        int m_iGlyphShift;      // rows every glyph is moved up in its cell so the font fits (see InitMetrics)
 
         int m_iScanLines;
         int m_iBlur;
@@ -98,6 +99,8 @@ protected:
         
 private:
 	void InitMetrics();
+	int GetGlyphCellLimit() const;
+	int PlaceGlyphRow( int nSkipRows, int nRows, int nShift ) const;
 
 
 
