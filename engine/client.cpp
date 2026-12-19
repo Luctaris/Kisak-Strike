@@ -1570,7 +1570,9 @@ void CClientState::ReadPacketEntities( CEntityReadInfo &u )
 						Assert( u.m_pFrom->transmit_entity.Get(oldEntity) );
 
 						// copy one of the old entities over to the new packet unchanged
-						if ( u.m_nNewEntity < 0 || u.m_nNewEntity >= MAX_EDICTS )
+						// m_nNewEntity is only valid if a header was read: a delta in which no entity
+						// changed has no headers and just preserves everything.
+						if ( u.m_bIsEntity && ( u.m_nNewEntity < 0 || u.m_nNewEntity >= MAX_EDICTS ) )
 						{
 							Host_Error ("CL_ReadPreserveEnt: u.m_nNewEntity == MAX_EDICTS");
 						}
