@@ -19,15 +19,15 @@ Defines the engine's interface to the voice code.
 */
 
 
-#define VOICE_OUTPUT_SAMPLE_RATE			22050	// Sample rate that we feed to the mixer for celt codec.
-#define VOICE_OUTPUT_SAMPLE_RATE_SPEEX		11025	// Sample rate that we feed to the mixer for speex codec.
+#define VOICE_OUTPUT_SAMPLE_RATE			22050	// Sample rate that we feed to the mixer.
 
 
 //! Returned on error from certain voice functions.
 #define VOICE_CHANNEL_ERROR			-1
 #define VOICE_CHANNEL_IN_TWEAK_MODE	-2	// Returned by AssignChannel if currently in tweak mode (not an error).
 
-#define VOICE_CURRENT_VERSION 3
+#define VOICE_CODEC				"vaudio_opus"	// The only voice codec module. The server sends this name to the clients.
+#define VOICE_CURRENT_VERSION	3				// Quality setting of VOICE_CODEC, see voiceencoder_opus.cpp
 
 
 //! Initialize the voice code.

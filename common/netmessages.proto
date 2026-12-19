@@ -240,7 +240,7 @@ message CCLCMsg_Move
 enum VoiceDataFormat_t
 {
 	VOICEDATA_FORMAT_STEAM = 0; // steam uses SILK
-	VOICEDATA_FORMAT_ENGINE = 1; // was speex, switching to celt
+	VOICEDATA_FORMAT_ENGINE = 1; // vaudio_opus
 };
 
 message CCLCMsg_VoiceData

@@ -1388,16 +1388,6 @@ $Project "soundtest"
 	"unittests/soundtest/soundtest.vpc" [$WINDOWS]
 }
 
-$Project "vaudio_speex"
-{
-	"engine/voice_codecs/speex/vaudio_speex.vpc" [$WINDOWS||$POSIX]
-}
-
-$Project "vaudio_celt"
-{
-	"engine/voice_codecs/celt/vaudio_celt.vpc" [$WINDOWS||$POSIX]
-}
-
 $Project "sqldb_mysql"
 {
 	"Tracker/sqldb_mysql/sqldb_mysql.vpc" [$WINDOWS]

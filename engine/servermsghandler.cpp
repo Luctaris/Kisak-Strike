@@ -461,8 +461,7 @@ bool CClientState::SVCMsg_VoiceInit( const CSVCMsg_VoiceInit& msg )
 	}
 	else
 	{
-#define SPEEX_QUALITY 4
-		Voice_Init( msg.codec().c_str(), msg.has_version() ? msg.version() : SPEEX_QUALITY );
+		Voice_Init( msg.codec().c_str(), msg.has_version() ? msg.version() : VOICE_CURRENT_VERSION );
 	}
 #endif
 	return true;

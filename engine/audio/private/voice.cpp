@@ -68,9 +68,6 @@ COMPILE_TIME_ASSERT( VOICE_RECEIVE_BUFFER_SIZE == VOICE_OUTPUT_SAMPLE_RATE * BYT
 #define LOCALPLAYERTALKING_TIMEOUT			0.2f	// How long it takes for the client to decide the server isn't sending acks
 													// of voice data back.
 
-// true when using the speex codec
-static bool g_bIsSpeex = false;
-
 // If this is defined, then the data is converted to 8-bit and sent otherwise uncompressed.
 // #define VOICE_SEND_RAW_TEST
 
@@ -108,7 +105,7 @@ int Voice_SamplesPerSec()
 	if ( voice_record_steam.GetBool() && steamapicontext && steamapicontext->SteamUser()  )
 		return steamapicontext->SteamUser()->GetVoiceOptimalSampleRate();
 
-	int rate = ( g_bIsSpeex ? VOICE_OUTPUT_SAMPLE_RATE_SPEEX : VOICE_OUTPUT_SAMPLE_RATE ); //g_VoiceSampleFormat.nSamplesPerSec;
+	int rate = VOICE_OUTPUT_SAMPLE_RATE; //g_VoiceSampleFormat.nSamplesPerSec;
 	EngineTool_OverrideSampleRate( rate );
 	return rate;
 }
@@ -135,8 +132,6 @@ ConVar voice_system_enable( "voice_system_enable", "1", FCVAR_ARCHIVE, "Toggle v
 ConVar voice_enable( "voice_enable", "1", FCVAR_ARCHIVE, "Toggle voice transmit and receive." );
 ConVar voice_caster_enable( "voice_caster_enable", "0", FCVAR_ARCHIVE, "Toggle voice transmit and receive for casters. 0 = no caster, account number of caster to enable." );
 ConVar voice_threshold( "voice_threshold", "4000", FCVAR_ARCHIVE | FCVAR_CLIENTDLL );
-
-extern ConVar sv_voicecodec;
 
 // Have it force your mixer control settings so waveIn comes from the microphone. 
 // CD rippers change your waveIn to come from the CD drive
@@ -222,7 +217,7 @@ static void VoiceRecord_ForceAdvanceSampleOffsetUsingPlatTime()
 
 	// Advance the timestamp forward
 	double flNow = Plat_FloatTime();
-	int nSamplesElapsed = ( flNow - s_flRecordingTimestamp_PlatTime ) * ( g_bIsSpeex ? VOICE_OUTPUT_SAMPLE_RATE_SPEEX : VOICE_OUTPUT_SAMPLE_RATE );
+	int nSamplesElapsed = ( flNow - s_flRecordingTimestamp_PlatTime ) * VOICE_OUTPUT_SAMPLE_RATE;
 	if ( nSamplesElapsed > 0 )
 		s_nRecordingTimestamp_UncompressedSampleOffset += (uint32)nSamplesElapsed;
 	s_flRecordingTimestamp_PlatTime = flNow;
@@ -445,16 +440,8 @@ void CVoiceChannel::Init( int nEntity, float timePadding, bool bCaster )
 		m_TimePad = kflMaxTimePad;
 	}
 
-	if ( g_bIsSpeex )
-	{
-		m_nMaxDesiredLeadSamples = int( kflMaxTimePad * VOICE_OUTPUT_SAMPLE_RATE_SPEEX );
-		m_nMinDesiredLeadSamples = Max( 256, int( m_TimePad * VOICE_OUTPUT_SAMPLE_RATE_SPEEX ) );
-	}
-	else
-	{
-		m_nMaxDesiredLeadSamples = int( kflMaxTimePad * VOICE_OUTPUT_SAMPLE_RATE );
-		m_nMinDesiredLeadSamples = Max( 256, int( m_TimePad * VOICE_OUTPUT_SAMPLE_RATE ) );
-	}
+	m_nMaxDesiredLeadSamples = int( kflMaxTimePad * VOICE_OUTPUT_SAMPLE_RATE );
+	m_nMinDesiredLeadSamples = Max( 256, int( m_TimePad * VOICE_OUTPUT_SAMPLE_RATE ) );
 
 	m_flTimeFirstPacket = Plat_FloatTime();
 	m_flTimeExpectedStart = m_flTimeFirstPacket + m_TimePad;
@@ -791,19 +778,6 @@ bool Voice_Init(const char *pCodecName, int iVersion )
 	if(!VoiceSE_Init())
 		return false;
 
-	if ( V_strcmp( pCodecName, "vaudio_speex" ) == 0 )
-	{
-		g_bIsSpeex = true;
-		g_VoiceSampleFormat.nSamplesPerSec = VOICE_OUTPUT_SAMPLE_RATE_SPEEX;
-		g_VoiceSampleFormat.nAvgBytesPerSec = VOICE_OUTPUT_SAMPLE_RATE_SPEEX * 2;
-	}
-	else
-	{
-		g_bIsSpeex = false;
-		g_VoiceSampleFormat.nSamplesPerSec = VOICE_OUTPUT_SAMPLE_RATE;
-		g_VoiceSampleFormat.nAvgBytesPerSec = VOICE_OUTPUT_SAMPLE_RATE * 2;
-	}
-
 	EngineVGui()->UpdateProgressBar( PROGRESS_DEFAULT );
 
 #ifdef OSX
@@ -830,12 +804,11 @@ bool Voice_Init(const char *pCodecName, int iVersion )
 	// Get the codec.
 	CreateInterfaceFn createCodecFn;
 	//
-	// We must explicitly check codec DLL strings against valid codecs
+	// We must explicitly check the codec DLL string against our codec
 	// to avoid remote code execution by loading a module supplied in server string
 	// See security issue disclosed 12-Jan-2016
 	//
-	if (   !V_strcmp( pCodecName, "vaudio_celt" )
-		|| !V_strcmp( pCodecName, "vaudio_speex" ) )
+	if ( !V_strcmp( pCodecName, VOICE_CODEC ) )
 	{
 		g_hVoiceCodecDLL = FileSystem_LoadModule( pCodecName );
 	}
@@ -1048,7 +1021,7 @@ bool Voice_Idle(float frametime)
 	}
 
 	// Precalculate these to speedup the voice fadeout.
-	g_nVoiceFadeSamples = MAX((int)(voice_fadeouttime.GetFloat() * ( g_bIsSpeex ? VOICE_OUTPUT_SAMPLE_RATE_SPEEX : VOICE_OUTPUT_SAMPLE_RATE ) ), 2);
+	g_nVoiceFadeSamples = MAX((int)(voice_fadeouttime.GetFloat() * VOICE_OUTPUT_SAMPLE_RATE ), 2);
 	g_VoiceFadeMul = 1.0f / (g_nVoiceFadeSamples - 1);
 
 	if(g_pVoiceRecord)
@@ -1424,20 +1397,10 @@ int Voice_GetCompressedData(char *pchDest, int nCount, bool bFinal, VoiceFormat_
 		// Advance uncompressed sample number.  Note that if we feed a small number of samples into the compressor,
 		// it might not actually return compressed data, until we hit a complete packet.
 		// !KLUDGE! Here we are assuming a specific compression properties!
-		if ( g_bIsSpeex )
-		{
-			// speex compresses 160 samples into 20 bytes with our settings (quality 4, which is quality 6 internally)
-			int nPackets = nCompressedBytes / 20;
-			Assert( nCompressedBytes == nPackets * 20 );
-			s_nRecordingTimestamp_UncompressedSampleOffset += nPackets*160;
-		}
-		else
-		{
-			// celt compresses 512 samples into 64 bytes with our settings
-			int nPackets = nCompressedBytes / 64;
-			Assert( nCompressedBytes == nPackets * 64 );
-			s_nRecordingTimestamp_UncompressedSampleOffset += nPackets*512;
-		}
+		// vaudio_opus compresses 512 samples into 64 bytes with our settings (VOICE_CURRENT_VERSION)
+		int nPackets = nCompressedBytes / 64;
+		Assert( nCompressedBytes == nPackets * 64 );
+		s_nRecordingTimestamp_UncompressedSampleOffset += nPackets*512;
 
 		// If they are telling us this is the last packet (and they are about to stop recording),
 		// then believe them
@@ -1663,7 +1626,7 @@ void Voice_AddIncomingData(
 
 #else
 
-	const int nDesiredSampleRate = g_bIsSpeex ? VOICE_OUTPUT_SAMPLE_RATE_SPEEX : VOICE_OUTPUT_SAMPLE_RATE;
+	const int nDesiredSampleRate = VOICE_OUTPUT_SAMPLE_RATE;
 
 	int samplesPerSec;
 
@@ -1947,7 +1910,7 @@ int VoiceTweak_StartVoiceTweakMode()
 
 	if ( g_pEncodeCodec == NULL )
 	{
-		Voice_Init( sv_voicecodec.GetString(), VOICE_CURRENT_VERSION );
+		Voice_Init( VOICE_CODEC, VOICE_CURRENT_VERSION );
 	}
 
 	g_bInTweakMode = true;
@@ -2007,7 +1970,7 @@ void Voice_ForceInit()
 {
 	if ( voice_system_enable.GetBool())
 	{
-		Voice_Init( sv_voicecodec.GetString(), VOICE_CURRENT_VERSION );
+		Voice_Init( VOICE_CODEC, VOICE_CURRENT_VERSION );
 	}
 }
 
@@ -2015,7 +1978,7 @@ float VoiceTweak_GetControlFloat(VoiceTweakControl iControl)
 {
 	if (!g_pMixerControls && voice_system_enable.GetBool())
 	{
-		Voice_Init( sv_voicecodec.GetString(), VOICE_CURRENT_VERSION );
+		Voice_Init( VOICE_CODEC, VOICE_CURRENT_VERSION );
 	}
 
 	if(!g_pMixerControls)
@@ -2056,7 +2019,7 @@ bool VoiceTweak_IsControlFound(VoiceTweakControl iControl)
 {
 	if (!g_pMixerControls && voice_system_enable.GetBool())
 	{
-		Voice_Init( sv_voicecodec.GetString(), VOICE_CURRENT_VERSION );
+		Voice_Init( VOICE_CODEC, VOICE_CURRENT_VERSION );
 	}
 
 	if(!g_pMixerControls)

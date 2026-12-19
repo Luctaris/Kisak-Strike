@@ -86,6 +86,8 @@ add_subdirectory(soundemittersystem)
 # Open-source MP3 decoder (miniaudio) for the engine's vaudio interface.
 if( NOT DEDICATED )
     add_subdirectory(engine/voice_codecs/miniaudio)
+    # Voice chat codec on Opus's CELT layer.
+    add_subdirectory(engine/voice_codecs/opus)
 endif()
 add_subdirectory(studiorender)
 add_subdirectory(togl)
