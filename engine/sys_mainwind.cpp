@@ -98,12 +98,6 @@ extern IXboxSystem *g_pXboxSystem;
 #include "cl_steamauth.h"
 #endif
 
-#if defined( PLATFORM_WINDOWS )
-#include "vaudio/ivaudio.h"
-extern void VAudioInit();
-extern IVAudio * vaudio;
-#endif
-
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -1672,40 +1666,7 @@ void CGame::PlayStartupVideos( void )
 		pszFile = "media/RecapVids.txt";
 	}
 
-#if defined( PLATFORM_WINDOWS ) && defined( BINK_VIDEO )
-	VAudioInit();
-	void *pMilesEngine = NULL;
-	if ( g_pBIK) 
-	{
-		ConVarRef windows_speaker_config("windows_speaker_config");
-		
-		if ( windows_speaker_config.IsValid() && windows_speaker_config.GetInt() >= 5 )
-		{
-			pMilesEngine = vaudio ? vaudio->CreateMilesAudioEngine() : NULL;
-#if !defined( _GAMECONSOLE )
-			g_pBIK->SetMilesSoundDevice( pMilesEngine );
-#endif	//!defined( _GAMECONSOLE )
-		}
-		else
-		{
-#if !defined( _GAMECONSOLE )
-			g_pBIK->SetMilesSoundDevice( NULL );
-#endif //!defined( _GAMECONSOLE )
-		}
-	}
-#endif // defined( PLATFORM_WINDOWS ) && defined( BINK_VIDEO )
-
 	PlayVideoListAndWait( pszFile );
-
-#if defined( PLATFORM_WINDOWS ) && defined( BINK_VIDEO )
-	if ( pMilesEngine )
-	{
-#if !defined( _GAMECONSOLE )
-		g_pBIK->SetMilesSoundDevice( NULL );
-#endif //!defined( _GAMECONSOLE )
-		vaudio->DestroyMilesAudioEngine( pMilesEngine );
-	}
-#endif
 
 #endif // DEDICATED
 }

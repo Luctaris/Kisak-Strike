@@ -1738,11 +1738,6 @@ $Project "valvepython_python2.6"
 	"sdktools/python/valvePython/valvePython_python2.6.vpc" [$WINDOWS]
 }
 
-$Project "vaudio_miles"
-{
-	"engine/voice_codecs/miles/vaudio_miles.vpc" [$WINDOWS||$POSIX]
-}
-
 $Project "vbsp"
 {
 	"utils/vbsp/vbsp.vpc" [$WINDOWS]

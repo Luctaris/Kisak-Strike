@@ -947,17 +947,15 @@ void VAudioInit()
 {
 	if ( IsPC() && !g_pVAudioModule )
 	{
-		if ( !IsPosix() )
-		{
-			g_pFileSystem->GetLocalCopy( "mss32.dll" ); // vaudio_miles.dll will load this...
-		}
-		
-		g_pVAudioModule = FileSystem_LoadModule( "vaudio_miles" );
+		// MP3 decoder, see engine/voice_codecs/miniaudio
+		g_pVAudioModule = FileSystem_LoadModule( "vaudio_miniaudio" );
 		if ( g_pVAudioModule )
 		{
 			CreateInterfaceFn vaudioFactory = Sys_GetFactory( g_pVAudioModule );
-			vaudio = (IVAudio *)vaudioFactory( VAUDIO_INTERFACE_VERSION, NULL );
+			vaudio = vaudioFactory ? (IVAudio *)vaudioFactory( VAUDIO_INTERFACE_VERSION, NULL ) : NULL;
 		}
+		if ( !vaudio )
+			Warning( "Unable to load vaudio_miniaudio: MP3 sounds will not play.\n" );
 	}
 }
 /*
