@@ -197,7 +197,8 @@ void CNetConsoleMgr::RunFrame( void )
 		}
 
 		// find out how much we have to read
-		unsigned long readLen;
+		// FIONREAD writes an int on POSIX; zero-init so the upper bits of the unsigned long aren't garbage.
+		unsigned long readLen = 0;
 		ioctlsocket( hSocket, FIONREAD, &readLen );
 		while( readLen > 0  )
 		{
@@ -209,7 +210,7 @@ void CNetConsoleMgr::RunFrame( void )
 				break;
 			}
 				
-			if ( recvLen < 0 && !SocketWouldBlock() )
+			if ( recvLen < 0 ) // error, or nothing more to read right now (would block)
 			{
 				break;
 			}
