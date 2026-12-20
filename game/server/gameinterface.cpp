@@ -167,7 +167,6 @@ bool ShouldHideAllPlayers() { return false; }
 
 // this context is not available on dedicated servers
 // WARNING! always check if interfaces are available before using
-#if !defined(NO_STEAM)
 static CSteamAPIContext s_SteamAPIContext;	
 CSteamAPIContext *steamapicontext = &s_SteamAPIContext;
 
@@ -175,7 +174,6 @@ CSteamAPIContext *steamapicontext = &s_SteamAPIContext;
 // WARNING! always check if interfaces are available before using
 static CSteamGameServerAPIContext s_SteamGameServerAPIContext;
 CSteamGameServerAPIContext *steamgameserverapicontext = &s_SteamGameServerAPIContext;
-#endif
 
 
 IUploadGameStats *gamestatsuploader = NULL;

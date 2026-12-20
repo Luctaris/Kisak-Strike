@@ -31,7 +31,10 @@ public:
 	bool BLoggedOn() { return m_bLoggedOn; }
 	EUniverse GetConnectedUniverse() { return m_nUniverse; }
 	uint32 GetAppID() { return m_nAppID; }
-	const CSteamID & GetLocalPlayerSteamID() { return m_SteamIDLocalPlayer; }
+
+	// Without Steam the server makes up the player's SteamID. The ID is then only
+	// valid while connected, and it isn't the same on every server.
+	CSteamID GetLocalPlayerSteamID();
 
 	// Allow others to register for a callback when the Steam logged on status changes	
 	void InstallCallback( CUtlDelegate< void ( const SteamLoggedOnChange_t & ) > delegate );

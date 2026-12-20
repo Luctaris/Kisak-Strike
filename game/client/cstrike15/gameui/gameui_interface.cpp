@@ -1349,9 +1349,7 @@ void CGameUI::UpdateBackgroundMusic( void )
 	{	
 		const char * pNewMusicExtension = "";
 		
-		CSteamID steamIDForPlayer = steamapicontext->SteamUser()->GetSteamID();
-
-		CEconItemView *pItemData = CSInventoryManager()->GetItemInLoadoutForTeam( 0, LOADOUT_POSITION_MUSICKIT, &steamIDForPlayer );
+		CEconItemView *pItemData = CSInventoryManager()->GetItemInLoadoutForTeam( 0, LOADOUT_POSITION_MUSICKIT );
 		
 		uint32 unMusicID = 0;
 		bool bIsPreview = false;

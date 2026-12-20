@@ -206,10 +206,12 @@ m_NewWindow( this, &HTML::BrowserPopupHTMLWindow )
 		SteamAPICall_t hSteamAPICall = m_SteamAPIContext.SteamHTMLSurface()->CreateBrowser( surface()->GetWebkitHTMLUserAgentString(), "::-webkit-scrollbar { background-color: #000000; } ::-webkit-scrollbar-track { border: 1px solid #7f7f7f; background: #000000; } ::-webkit-scrollbar-thumb{ border: 1px solid #7f7f7f; background: #000000; } ::-webkit-scrollbar-button{ border: 1px solid #7f7f7f; background: #000000; }" );
 		m_SteamCallResultBrowserReady.Set( hSteamAPICall, this, &HTML::OnBrowserReady );
 	}
+#if !defined( NO_STEAM )
 	else
 	{
 		Warning( "Unable to access SteamHTMLSurface" );
 	}
+#endif
 
 	m_iScrollBorderX=m_iScrollBorderY=0;
 

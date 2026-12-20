@@ -40,6 +40,9 @@
 #include "sys_dll.h"
 #include "host_cmd.h"
 #include "tier1/fmtstr.h"
+#if defined( NO_STEAM )
+#include "sv_steamid.h"
+#endif
 
 extern EUniverse GetSteamUniverse( void );
 
@@ -121,6 +124,12 @@ EServerMode CSteam3Server::GetCurrentServerMode()
 		return eServerModeNoAuthentication;
 	}
 #endif
+#if defined( NO_STEAM )
+	else	// there is no VAC
+	{
+		return eServerModeAuthentication;
+	}
+#else
 	else if ( !Host_IsSecureServerAllowed() || CommandLine()->FindParm( "-insecure" ) )
 	{
 		return eServerModeAuthentication;
@@ -129,6 +138,7 @@ EServerMode CSteam3Server::GetCurrentServerMode()
 	{
 		return eServerModeAuthenticationAndSecure;
 	}
+#endif
 }
 
 
@@ -236,13 +246,7 @@ void CSteam3Server::Activate()
 		return;
 	}
 	
-#ifndef _X360
-	#if defined( NO_STEAM )
-	m_eServerMode = eServerModeNoAuthentication;
-	sv_lan.SetValue( true );
-	return;
-	#else
-
+#if !defined( _X360 ) && !defined( NO_STEAM )
 	switch ( m_eServerMode )
 	{
 		case eServerModeNoAuthentication:
@@ -275,12 +279,10 @@ void CSteam3Server::Activate()
 				GetHostVersionString() ) )
 	{
 steam_no_good:
-#if !defined( NO_STEAM )
 		Warning( "************************************************\n" );
 		Warning( "*  Unable to load Steam support library.       *\n" );
 		Warning( "*  This server will operate in LAN mode only.  *\n" );
 		Warning( "************************************************\n" );
-#endif
 		m_eServerMode = eServerModeNoAuthentication;
 		if ( !IsPS3() )
 			sv_lan.SetValue( true );
@@ -300,7 +302,6 @@ steam_no_good:
 		Assert( false );
 		goto steam_no_good;
 	}
-	#endif // NO_STEAM
 	
 	// Set some stuff that should NOT change while the server is
 	// running
@@ -859,6 +860,121 @@ CBaseClient *CSteam3Server::ClientFindFromSteamID( CSteamID & steamIDFind )
 
 
 //-----------------------------------------------------------------------------
+// Purpose: Checks if a player may join a server that is reserved for a match
+//-----------------------------------------------------------------------------
+static bool IsAllowedByQueueReservation( CBaseClient *client, uint32 unUserID, const CSteamID &steamID )
+{
+	extern ConVar sv_mmqueue_reservation;
+	if ( steamID.IsValid() && sv_mmqueue_reservation.GetString()[0] == 'Q' && ( client->GetServer() == &sv ) )
+	{
+		// For queue reservation client ID must match
+		static char const * s_pchTournamentServer = CommandLine()->ParmValue( "-tournament", ( char const * ) NULL );
+		bool bQMMplayer = !!strstr( sv_mmqueue_reservation.GetString(), CFmtStr( "[%x]", steamID.GetAccountID() ) );
+		bool bQMMcaster = ( !bQMMplayer && s_pchTournamentServer && !!strstr( sv_mmqueue_reservation.GetString(), CFmtStr( "{%x}", steamID.GetAccountID() ) ) );
+		if ( !bQMMplayer && !bQMMcaster )
+		{
+			Msg( "Q: Client connected with forged reservation ticket: userid %x, steamid: %llx\n", unUserID, steamID.ConvertToUint64() );
+			return false;
+		}
+	}
+	return true;
+}
+
+
+#if defined( NO_STEAM )
+//-----------------------------------------------------------------------------
+// Purpose: Gives a client the SteamID that belongs to its IP address. Rejects the
+//			connection and returns false if the client may not join.
+//-----------------------------------------------------------------------------
+bool CSteam3Server::AssignSteamID( CBaseClient *client, uint32 unUserID, const ns_address & adr )
+{
+	client->SetSteamID( CSteamID() );
+
+	if ( !adr.IsType< netadr_t >() )
+		return false;
+
+	const netadr_t &netadr = adr.AsType< netadr_t >();
+	IServer *pServer = client->GetServer();
+
+	// Several players can share the address. Take the first ID that nobody here has.
+	CSteamID steamID;
+	bool bInUse = true;
+	for ( int nIndex = 0; bInUse; ++nIndex )
+	{
+		steamID = SV_MakeSteamID( netadr, nIndex );
+		bInUse = false;
+		for ( int i = 0; i < pServer->GetClientCount(); ++i )
+		{
+			CBaseClient *pOther = (CBaseClient *)pServer->GetClient( i );
+			if ( ( pOther != client ) && pOther->IsConnected() && !pOther->IsFakeClient() && ( pOther->m_SteamID == steamID ) )
+			{
+				bInUse = true;
+				break;
+			}
+		}
+	}
+
+	client->SetSteamID( steamID );
+
+	if ( pServer != &sv )
+		return true;
+
+	bool bBanned = Filter_IsUserBanned( client->GetNetworkID() );
+	static ConVarRef sv_filterban( "sv_filterban" );
+	if ( sv_filterban.GetInt() == 1 )
+	{
+		// Everyone behind this address could get any of its IDs, so a ban on one of them
+		// applies to all. (With other values the list is the IDs that may join.)
+		for ( int nIndex = 0; !bBanned && ( nIndex < ABSOLUTE_PLAYER_LIMIT ); ++nIndex )
+		{
+			bBanned = Filter_IsUserBanned( *Filter_Steam64bitIdToUserID( SV_MakeSteamID( netadr, nIndex ).ConvertToUint64() ) );
+		}
+	}
+
+	if ( bBanned )
+	{
+		sv.RejectConnection( adr, "#Valve_Reject_Banned_From_Server" );
+		return false;
+	}
+
+	if ( !IsAllowedByQueueReservation( client, unUserID, steamID ) )
+	{
+		sv.RejectConnection( adr, "This server is reserved for other players.\n" );
+		return false;
+	}
+
+	return true;
+}
+
+
+//-----------------------------------------------------------------------------
+// Purpose: Tells everyone who needs to know that the SteamID of a client is final.
+//			With Steam, this happens once it has checked the client's ticket.
+//-----------------------------------------------------------------------------
+void CSteam3Server::NotifyClientConnected( CBaseClient *client )
+{
+	if ( client->GetServer() != &sv )
+		return;
+
+	char msg[ 512 ];
+	V_sprintf_safe( msg, "\"%s<%i><%s><>\" STEAM USERID validated\n", client->GetClientName(), client->GetUserID(), client->GetNetworkIDString() );
+
+	DevMsg( "%s", msg );
+	g_Log.Printf( "%s", msg );
+
+	g_pServerPluginHandler->NetworkIDValidated( client->GetClientName(), client->GetNetworkIDString() );
+
+	// Tell IServerGameClients if its version is high enough.
+	if ( g_iServerGameClientsVersion >= 4 )
+	{
+		serverGameClients->NetworkIDValidated( client->GetClientName(), client->GetNetworkIDString(), client->m_SteamID );
+	}
+
+	client->SetFullyAuthenticated();
+}
+
+#else // NO_STEAM
+//-----------------------------------------------------------------------------
 // Purpose: tell Steam that a new user connected
 //-----------------------------------------------------------------------------
 bool CSteam3Server::NotifyClientConnect( CBaseClient *client, uint32 unUserID, const ns_address & adr, const void *pvCookie, uint32 ucbCookie )
@@ -901,19 +1017,9 @@ bool CSteam3Server::NotifyClientConnect( CBaseClient *client, uint32 unUserID, c
 		return false;
 	}
 
-	extern ConVar sv_mmqueue_reservation;
-	if ( steamID.IsValid() && sv_mmqueue_reservation.GetString()[0] == 'Q' && ( client->GetServer() == &sv ) )
-	{
-		// For queue reservation client ID must match
-		static char const * s_pchTournamentServer = CommandLine()->ParmValue( "-tournament", ( char const * ) NULL );
-		bool bQMMplayer = !!strstr( sv_mmqueue_reservation.GetString(), CFmtStr( "[%x]", steamID.GetAccountID() ) );
-		bool bQMMcaster = ( !bQMMplayer && s_pchTournamentServer && !!strstr( sv_mmqueue_reservation.GetString(), CFmtStr( "{%x}", steamID.GetAccountID() ) ) );
-		if ( !bQMMplayer && !bQMMcaster )
-		{
-			Msg( "Q: Client connected with forged reservation ticket: userid %x, steamid: %llx\n", unUserID, steamID.ConvertToUint64() );
-			return false;
-		}
-	}
+	if ( !IsAllowedByQueueReservation( client, unUserID, steamID ) )
+		return false;
+
 	if ( steamID.IsValid() && steamID.BIndividualAccount() )
 	{
 		uint32 uiAccountIdSupplied = Q_atoi( client->GetUserSetting( "accountid" ) );
@@ -942,6 +1048,8 @@ bool CSteam3Server::NotifyClientConnect( CBaseClient *client, uint32 unUserID, c
 	return true;
 }
 
+#endif // !NO_STEAM
+
 bool CSteam3Server::NotifyLocalClientConnect( CBaseClient *client )
 {
 	CSteamID steamID;
@@ -967,6 +1075,7 @@ bool CSteam3Server::NotifyLocalClientConnect( CBaseClient *client )
 //-----------------------------------------------------------------------------
 void CSteam3Server::NotifyClientDisconnect( CBaseClient *client )
 {
+#if !defined( NO_STEAM )
 	if ( !client || !BIsActive() || !client->IsConnected() || !client->m_SteamID.IsValid() )
 		return;
 
@@ -999,6 +1108,7 @@ void CSteam3Server::NotifyClientDisconnect( CBaseClient *client )
 		// Msg("S3: Sending client disconnect for %x\n", steamIDClient.ConvertToUint64( ) );
 		SteamGameServer()->EndAuthSession( client->m_SteamID );
 	}
+#endif
 }
 
 

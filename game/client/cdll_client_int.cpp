@@ -4367,6 +4367,8 @@ float CHLClient::GetUGCFileDownloadProgress( PublishedFileId_t id )
 {
 #if !defined ( NO_STEAM ) && defined( CSTRIKE15 )
 	return g_CSGOWorkshopMaps.GetFileDownloadProgress( id );
+#else
+	return -1.0f;
 #endif
 }
 

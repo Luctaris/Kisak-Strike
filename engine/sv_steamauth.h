@@ -41,12 +41,20 @@ public:
 
 	bool NotifyClientConnect( CBaseClient *client, uint32 unUserID, const ns_address & adr, const void *pvCookie, uint32 ucbCookie );
 	bool NotifyLocalClientConnect( CBaseClient *client );	// Used for local player on listen server and bots.
+#if defined( NO_STEAM )
+	bool AssignSteamID( CBaseClient *client, uint32 unUserID, const ns_address & adr );
+	void NotifyClientConnected( CBaseClient *client );
+#endif
 	void NotifyClientDisconnect( CBaseClient *client );
 
 	void RunFrame();
 
 	bool BSecure() { return SteamGameServer() && SteamGameServer()->BSecure(); }
+#if defined( NO_STEAM )
+	bool BIsActive() { return m_eServerMode >= eServerModeNoAuthentication; }
+#else
 	bool BIsActive() { return SteamGameServer() && ( m_eServerMode >= eServerModeNoAuthentication ); }
+#endif
 	bool BLanOnly() const { return m_eServerMode == eServerModeNoAuthentication; }
 	bool BWantsSecure() { return m_eServerMode == eServerModeAuthenticationAndSecure; }
 	bool BLoggedOn() { return SteamGameServer() && SteamGameServer()->BLoggedOn(); }

@@ -437,7 +437,9 @@ public:
 	void Event_MVPEarned( CCSPlayer* pPlayer );	
 	void Event_KnifeUse( CCSPlayer* pPlayer, bool bStab, int iDamage );
 
+#if !defined( NO_STEAM )
 	void RecordWeaponHit( SWeaponHitData* pHitData );
+#endif
 	
 	// Steamworks Gamestats
 #if !defined( _GAMECONSOLE )

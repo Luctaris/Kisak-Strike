@@ -234,4 +234,20 @@ inline void SteamGameServer_ReleaseCurrentThreadMemory()
 	SteamAPI_ReleaseCurrentThreadMemory();
 }
 
+#if defined( NO_STEAM )
+// No library, see steam_api_nosteam.h
+S_API void SteamGameServer_Shutdown() {}
+S_API void SteamGameServer_RunCallbacks() {}
+S_API bool SteamGameServer_BSecure() { return false; }
+S_API uint64 SteamGameServer_GetSteamID() { return 0; }
+S_API HSteamPipe S_CALLTYPE SteamGameServer_GetHSteamPipe() { return 0; }
+S_API HSteamUser S_CALLTYPE SteamGameServer_GetHSteamUser() { return 0; }
+S_API bool S_CALLTYPE SteamInternal_GameServer_Init( uint32, uint16, uint16, uint16, EServerMode, const char * ) { return false; }
+S_API CSteamGameServerAPIContext* S_CALLTYPE SteamInternal_GlobalContextGameServerPtr( uint32 )
+{
+	static CSteamGameServerAPIContext s_NoSteam; // all interfaces are NULL
+	return &s_NoSteam;
+}
+#endif
+
 #endif // STEAM_GAMESERVER_H

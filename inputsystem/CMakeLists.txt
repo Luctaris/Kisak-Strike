@@ -46,4 +46,6 @@ target_sources(${OUTBINNAME} PRIVATE "${SRCDIR}/common/platforminputdevice.cpp")
 
 target_link_libraries(${OUTBINNAME} tier2_client mathlib_client)
 #Requires evil proprietary link to libsteam_api
-target_link_libraries(${OUTBINNAME} ${LIBPUBLIC}/libsteam_api.so)
+if( NOT NO_STEAM )
+    target_link_libraries(${OUTBINNAME} ${LIBPUBLIC}/libsteam_api.so)
+endif()

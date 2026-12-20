@@ -1632,6 +1632,10 @@ void Voice_AddIncomingData(
 
 	if ( format == VoiceFormat_Steam )
 	{
+		// Only Steam can decode this
+		if ( !steamapicontext || !steamapicontext->SteamUser() )
+			return 0;
+
 		uint32 nBytesWritten = 0;
 		EVoiceResult result = steamapicontext->SteamUser()->DecompressVoice( pchData, nCount, decompressedBuffer, sizeof(decompressedBuffer), &nBytesWritten, nDesiredSampleRate );
 

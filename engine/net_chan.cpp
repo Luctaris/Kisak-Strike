@@ -3647,6 +3647,7 @@ bool CNetChan::IsValidFileForTransfer( const char *pszFilename )
 		!Q_strcasecmp( extension, ".bat" ) ||
 		!Q_strcasecmp( extension, ".dll" ) ||
 		!Q_strcasecmp( extension, ".ini" ) ||
+		!Q_strcasecmp( extension, ".key" ) ||	// cfg/steamid_hash.key is secret
 		!Q_strcasecmp( extension, ".log" ) ||
 		!Q_strcasecmp( extension, ".lua" ) ||
 		!Q_strcasecmp( extension, ".nut" ) ||

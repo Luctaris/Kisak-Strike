@@ -41,14 +41,9 @@ target_sources(${OUTBINNAME} PRIVATE "VACBannedConnRefusedDialog.h")
 target_sources(${OUTBINNAME} PRIVATE "quicklistpanel.cpp")
 target_sources(${OUTBINNAME} PRIVATE "${SRCDIR}/public/vgui_controls/vgui_controls.cpp")
 
-if( (NOT DEFINED NO_STEAM) )
-    #grug
-    #Looks like we have to include libsteam_api
+if( NOT NO_STEAM )
     message("building with steam_api")
     target_link_libraries(${OUTBINNAME} ${LIBPUBLIC}/libsteam_api.so)
-else()
-    #message(FATAL_ERROR "CMake steam_api integration is disabled.")
-    message(FATAL_ERROR "We have to build with steam currently =(")
 endif()
 
 #Careful with link order here.

@@ -12558,8 +12558,8 @@ void CCSPlayer::ReportCustomClothingModels( void )
 				DevMsg( "             %s: %s \n", g_szLoadoutStrings[ nSlot ], pszItemName );
 			}
 		}
-	}
 #endif
+	}
 }
 
 bool CCSPlayer::HandleDropWeapon( CBaseCombatWeapon *pWeapon, bool bSwapping )

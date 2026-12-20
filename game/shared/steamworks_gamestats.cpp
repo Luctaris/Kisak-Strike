@@ -250,6 +250,7 @@ EResult	CSteamWorksGameStatsUploader::RequestSessionID()
 		return k_EResultNoConnection;
 	}
 
+#if !defined( NO_STEAM )
 	m_SteamWorksInterface = GetInterface();
 	if ( m_SteamWorksInterface )
 	{
@@ -265,6 +266,7 @@ EResult	CSteamWorksGameStatsUploader::RequestSessionID()
 		SteamAPICall_t hSteamAPICall = m_SteamWorksInterface->GetNewSession( accountType, m_UserID, m_iAppID, GetTimeSinceEpoch() );
 		m_CallbackSteamSessionInfoIssued.Set( hSteamAPICall, this, &CSteamWorksGameStatsUploader::Steam_OnSteamSessionInfoIssued );
 	}
+#endif
 
 	return k_EResultOK;
 }
@@ -349,6 +351,8 @@ void CSteamWorksGameStatsUploader::OnSteamSessionClosed( GameStatsSessionClosed_
 }
 
 
+#endif // !NO_STEAM
+
 //-----------------------------------------------------------------------------
 // Purpose: Per frame think. Used to periodically check if we have queued operations.
 // For example: we may request a session id before steam is ready.
@@ -379,8 +383,6 @@ void CSteamWorksGameStatsUploader::FrameUpdatePostEntityThink()
 }
 #endif // GAME_DLL
 
-#endif // !NO_STEAM
-
 //-----------------------------------------------------------------------------
 // Purpose: Opens a session: requests the session id, etc.
 //-----------------------------------------------------------------------------
@@ -402,6 +404,7 @@ void CSteamWorksGameStatsUploader::EndSession()
 		return;
 	}
 
+#if !defined( NO_STEAM )
 	m_SteamWorksInterface = GetInterface();
 	if ( m_SteamWorksInterface )
 	{
@@ -418,6 +421,7 @@ void CSteamWorksGameStatsUploader::EndSession()
 
 		Reset();
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -589,7 +593,9 @@ ISteamGameStats* CSteamWorksGameStatsUploader::GetInterface( void )
 EResult CSteamWorksGameStatsUploader::AddStatsForUpload( KeyValues *pKV, bool bSendImmediately )
 {
 	// If the stat system is disabled, then don't accept the keyvalue
+#if !defined( NO_STEAM )
 	if ( steamworks_stats_disable )
+#endif
 	{
 		if ( pKV )
 		{

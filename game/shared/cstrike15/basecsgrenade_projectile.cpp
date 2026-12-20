@@ -624,6 +624,7 @@ END_NETWORK_TABLE()
 	// Add a row to ogs for the explosion of this grenade. Damage instances are recorded separately.
 	void CBaseCSGrenadeProjectile::RecordDetonation( void )
 	{
+#if !defined( NO_STEAM )
 		// I hate having to call this from so many places since half the grenades override the standard detonate and the rest dont...
 		// If this triggers, it's because either somebody changed the way some grenade code chains to base methods or it's taking an uncommon code path
 		// that needs to be investigated.
@@ -646,6 +647,7 @@ END_NETWORK_TABLE()
 		{
 			delete pHitData;
 		}
+#endif // !NO_STEAM
 	}
 
 	void CBaseCSGrenadeProjectile::Explode( trace_t *pTrace, int bitsDamageType )

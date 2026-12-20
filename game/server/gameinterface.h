@@ -14,9 +14,7 @@
 
 #include "mapentities.h"
 
-#ifndef NO_STEAM
 #include "steam/steam_gameserver.h"
-#endif
 
 extern INetworkStringTable *g_pStringTableInfoPanel;
 

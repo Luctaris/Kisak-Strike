@@ -70,10 +70,13 @@ These belong inside of your `../game/` folder.
 
 
 ## Current Nonfree blobs
-* ${LIBPUBLIC}/libsteam_api.so  - Left for Convenience, can be removed in the future.
+* ${LIBPUBLIC}/libsteam_api.so  - Not used by default. Only needed when building with `-DNO_STEAM=OFF`.
 
 ## Launch
 `./csgo_linux64`
+
+## SteamIDs
+Servers make the SteamID of a player from their IP address and the secret key in `csgo/cfg/steamid_hash.key`, which is created when the first player joins. Copy that file to your other servers if players should have the same SteamID there.
 
 
 

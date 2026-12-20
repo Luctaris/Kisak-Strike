@@ -61,6 +61,8 @@ ISteamRemoteStorage *GetISteamRemoteStorage()
 	return ( steamapicontext != NULL ) ? steamapicontext->SteamRemoteStorage() : NULL;
 }
 
+#endif // !NO_STEAM && !_PS3
+
 //-----------------------------------------------------------------------------
 // Purpose: Helper function to get the map Published File ID from a map path
 //-----------------------------------------------------------------------------
@@ -107,6 +109,8 @@ bool UGCUtil_TimestampFile( const char *pFileRelativePath, uint32 uTimestamp )
 	}
 	return false;
 }
+
+#if !defined( NO_STEAM ) && !defined ( _PS3 )
 
 inline bool IsZip( void *z )
 {
@@ -1064,6 +1068,8 @@ bool UGCUtil_IsOfficialMap( PublishedFileId_t id )
 	return false;
 }
 
+#if !defined( NO_STEAM ) && !defined ( _PS3 )
+
 //-----------------------------------------------------------------------------
 // Purpose: Get the local file name on disk, accounting for target directories and filenames
 //-----------------------------------------------------------------------------
@@ -1093,3 +1099,5 @@ void CUGCFileRequest::GetLocalDirectory( char *pDest, size_t strSize )
 		V_strncpy( pDest, m_szTargetDirectory, strSize );
 	}
 }
+
+#endif // !NO_STEAM && !_PS3

@@ -17189,15 +17189,17 @@ const wchar_t* CCSGameRules::GetFriendlyMapName( const char* szShortName )
 	V_FixSlashes( szPath, '/' ); // internal path strings use forward slashes, make sure we compare like that.
 	if ( V_strstr( szPath, "workshop/" ) )
 	{
+		static wchar_t wszMapName[128];
+#if !defined( NO_STEAM )
 		PublishedFileId_t ullId = GetMapIDFromMapPath( szPath );
 		const PublishedFileInfo_t *pInfo = WorkshopManager().GetPublishedFileInfoByID( ullId );
-		static wchar_t wszMapName[128];
 		if ( pInfo )
 		{
 			g_pVGuiLocalize->ConvertANSIToUnicode(pInfo->m_rgchTitle, wszMapName, sizeof(wszMapName));
 			return wszMapName;
 		}
 		else
+#endif
 		{
 			g_pVGuiLocalize->ConvertANSIToUnicode( V_GetFileName( szShortName ), wszMapName, sizeof(wszMapName));
 			return wszMapName;

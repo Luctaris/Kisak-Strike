@@ -11,6 +11,9 @@ option(USE_SCALEFORM "Use In-Complete Proprietary Flash UI with blob ( Not Recom
 option(DEDICATED "Build as DEDICATED server. This is Separate from the main build and they are not in-tree compatible.
 Make sure to build with -DDEDICATED=0 once you want a regular client again." OFF)
 
+# Steam
+option(NO_STEAM "Build without Valve's libsteam_api.so. Servers give each player a SteamID made from their IP address." ON)
+
 # Physics Options
 option(USE_KISAK_PHYSICS "Use the Open Source Physics Re-Build made for kisak-strike from various leaked sources" OFF)
 option(USE_BOX3D_PHYSICS "Use VPhysics-Box3D based on the open source Box3D physics engine" OFF)

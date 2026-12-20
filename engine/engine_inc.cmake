@@ -154,6 +154,9 @@ endif()
 target_sources(${OUTBINNAME} PRIVATE "${ESRCDIR}/sv_ipratelimit.cpp")
 target_sources(${OUTBINNAME} PRIVATE "${ESRCDIR}/sv_rcon.cpp")
 target_sources(${OUTBINNAME} PRIVATE "${ESRCDIR}/sv_steamauth.cpp")
+if( NO_STEAM )
+    target_sources(${OUTBINNAME} PRIVATE "${ESRCDIR}/sv_steamid.cpp")
+endif()
 target_sources(${OUTBINNAME} PRIVATE "${ESRCDIR}/sv_uploaddata.cpp")
 target_sources(${OUTBINNAME} PRIVATE "${ESRCDIR}/sv_uploadgamestats.cpp")
 target_sources(${OUTBINNAME} PRIVATE "${ESRCDIR}/baseclient.cpp")
@@ -451,14 +454,9 @@ endif()
 target_sources(${OUTBINNAME} PRIVATE "${ESRCDIR}/bsplog.cpp")
 target_sources(${OUTBINNAME} PRIVATE "${ESRCDIR}/serializedentity.cpp") #valve had this in the header section >:(
 
-if( (NOT DEFINED NO_STEAM) )
-    #grug
-    #Looks like we have to include libsteam_api
+if( NOT NO_STEAM )
     message("building with steam_api")
     target_link_libraries(${OUTBINNAME} ${LIBPUBLIC}/libsteam_api.so)
-else()
-    #message(FATAL_ERROR "CMake steam_api integration is disabled.")
-    message(FATAL_ERROR "We have to build with steam currently =(")
 endif()
 
 #Link order actually does matter, so be careful if you cleanup these nasty if's

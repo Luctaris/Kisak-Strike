@@ -33,6 +33,7 @@
 
 #include "gametypes/igametypes.h"
 #include "gameui_interface.h"
+#include "clientsteamcontext.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -237,7 +238,7 @@ void CTextWindow::ShowURL( const char *URL, bool bAllowUserToDisable )
 	CFmtStr fmtReplacement;
 
 	fmtPattern.Clear();			fmtPattern.AppendFormat( "%s", "%steamid%" );
-	fmtReplacement.Clear();		fmtReplacement.AppendFormat( "%llu", steamapicontext->SteamUser()->GetSteamID().ConvertToUint64() );
+	fmtReplacement.Clear();		fmtReplacement.AppendFormat( "%llu", ClientSteamContext().GetLocalPlayerSteamID().ConvertToUint64() );
 	while ( char *pszReplace = strstr( chUrlBufferAfterPatternReplacements, fmtPattern.Access() ) )
 	{
 		size_t numBytes = Q_strlen( pszReplace + fmtPattern.Length() );

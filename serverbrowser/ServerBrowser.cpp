@@ -271,7 +271,7 @@ bool CServerBrowser::OpenGameInfoDialog( uint64 ulSteamIDFriend )
 
 		// none yet, create a new dialog
 		FriendGameInfo_t friendGameInfo;
-		if ( steamapicontext->SteamFriends()->GetFriendGamePlayed( ulSteamIDFriend, &friendGameInfo ) )
+		if ( steamapicontext->SteamFriends() && steamapicontext->SteamFriends()->GetFriendGamePlayed( ulSteamIDFriend, &friendGameInfo ) )
 		{
 			uint16 usConnPort = friendGameInfo.m_usGamePort;
 			if ( friendGameInfo.m_usQueryPort < QUERY_PORT_ERROR )

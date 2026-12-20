@@ -33,7 +33,10 @@
 
 
 // Steam API export macro
-#if defined( _WIN32 ) && !defined( _X360 )
+#if defined( NO_STEAM )
+	// There is no library to import these from. See steam_api_nosteam.h.
+	#define S_API extern "C" inline
+#elif defined( _WIN32 ) && !defined( _X360 )
 	#if defined( STEAM_API_EXPORTS )
 	#define S_API extern "C" __declspec( dllexport ) 
 	#elif defined( STEAM_API_NODLL )
@@ -389,5 +392,9 @@ S_API bool S_CALLTYPE SteamAPI_InitSafe();
 #endif
 
 #include "steam_api_internal.h"
+
+#if defined( NO_STEAM )
+#include "steam_api_nosteam.h"
+#endif
 
 #endif // STEAM_API_H

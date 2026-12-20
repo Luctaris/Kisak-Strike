@@ -999,6 +999,7 @@ void CCSGameStats::FireGameEvent( IGameEvent *event )
 	{
 		CreateNewGameStatsSession();
 	}
+#if !defined( NO_STEAM )
 	else if ( V_strcmp(pEventName, "bomb_planted") == 0 || V_strcmp(pEventName, "bomb_defused") == 0 )
 	{
 		//Generate a special weapon hit entry for each alive human player
@@ -1027,6 +1028,7 @@ void CCSGameStats::FireGameEvent( IGameEvent *event )
 			}
 		}					 	
 	}
+#endif // !NO_STEAM
 }
 
 //-----------------------------------------------------------------------------
@@ -1750,10 +1752,12 @@ void CCSGameStats::CreateNewGameStatsSession( void )
 	GetSteamWorksGameStatsServer().StartSession();
 }
 
+#if !defined( NO_STEAM )
 void CCSGameStats::RecordWeaponHit( SWeaponHitData* pHitData )
 {
 	m_WeaponHitData.AddToTail( pHitData );
 }
+#endif // !NO_STEAM
 
 float UTIL_GetEffectiveRange( CCSPlayer* pPlayer )
 {
@@ -1780,6 +1784,7 @@ float UTIL_GetEffectiveRange( CCSPlayer* pPlayer )
 }
 
 
+#if !defined( NO_STEAM )
 SWeaponHitData::SWeaponHitData( CCSPlayer *pCSTarget, const CTakeDamageInfo &info, uint8 subBullet, uint8 round, uint8 iRecoilIndex ) 
 {
 	Clear();
@@ -2008,6 +2013,7 @@ bool SWeaponHitData::InitAsBombEvent( CCSPlayer *pCSPlayer, CPlantedC4 *pPlanted
 	// m_uiRecoilIndex = 0;
 	return true;  
 }
+#endif // !NO_STEAM
 
 
 

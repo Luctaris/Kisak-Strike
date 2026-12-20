@@ -583,14 +583,12 @@ IClient *CBaseServer::ConnectClient ( const ns_address &adr, int protocol, int c
 	// if its a normal spectator client or a relay proxy
 	if ( !IsHLTV() && !IsReplay() )
 	{
-#ifndef NO_STEAM
 		// LAN servers restrict to class b IP addresses
 		if ( !CheckIPRestrictions( adr, authProtocol ) )
 		{
 			RejectConnection( adr, "#Valve_Reject_LAN_Game");
 			return NULL;
 		}
-#endif
 									    
 		if ( !CheckPassword( adr, password, name ) )
 		{
@@ -788,6 +786,10 @@ IClient *CBaseServer::ConnectClient ( const ns_address &adr, int protocol, int c
 	{
 		// StartSteamValidation() above initialized the clients networkid
 	}
+
+#if defined( NO_STEAM )
+	Steam3Server().NotifyClientConnected( client );
+#endif
 
 	//now process the split screen clients who came in with this client
 	for( int playerIndex = 1; playerIndex < splitScreenClients.Count(); ++ playerIndex )
@@ -2615,6 +2617,16 @@ bool CBaseServer::CheckChallengeType( CBaseClient * client, int nNewUserID, cons
 		return true;
 	}
 
+#if defined( NO_STEAM )
+	if ( nAuthProtocol != PROTOCOL_HASHEDCDKEY )
+	{
+		RejectConnection( adr, "Invalid connection.\n" );
+		return false;
+	}
+
+	if ( !Steam3Server().AssignSteamID( client, nNewUserID, adr ) )
+		return false;
+#else
 	if ( nAuthProtocol == PROTOCOL_STEAM )
 	{
 		// Dev hack to allow 360/Steam PC cross platform play
@@ -2662,6 +2674,7 @@ bool CBaseServer::CheckChallengeType( CBaseClient * client, int nNewUserID, cons
 			return false;
 		}
 	}
+#endif // !NO_STEAM
 
 	return true;
 }
@@ -3401,7 +3414,7 @@ void CBaseServer::Shutdown( void )
 	// Let drop messages go out
 	Sys_Sleep( 100 );
 
-#if !defined( _X360 ) && !defined( NO_STEAM )
+#if !defined( _X360 )
 	if ( !IsHLTV() )
 	{
 		if ( m_flFlagForSteamIDReuseAfterShutdownTime && ( Plat_FloatTime() - m_flFlagForSteamIDReuseAfterShutdownTime < 1.0 ) )
@@ -4192,7 +4205,7 @@ void CBaseServer::UpdateGameType()
 	}
 
 	// Is this server "secure"?
-#if !defined( NO_STEAM ) && !defined( _GAMECONSOLE )
+#if !defined( _GAMECONSOLE )
 	{
 		AddTagString( m_GameType, Steam3Server().BSecure() ? "secure" : "insecure" );
 	}

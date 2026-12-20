@@ -17,6 +17,11 @@ set(CSTRIKE_REL_BUILD "1")
 add_definitions(-DCSTRIKE_REL_BUILD) #without this, some weird stuff is included like fatdemos
 add_definitions(-DALLOW_DEVELOPMENT_CVARS) #let's allow development convars since this is an open source project.
 
+#Leave out everything that needs libsteam_api
+if( NO_STEAM )
+    add_definitions(-DNO_STEAM)
+endif()
+
 #Rad telemetry profiler is not enabled with kisak-strike
 set(RAD_TELEMETRY_DISABLED "1")
 add_definitions(-DRAD_TELEMETRY_DISABLED)

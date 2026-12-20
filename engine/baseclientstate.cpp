@@ -360,7 +360,7 @@ void CServerMsg_CheckReservation::SendMsg( const ns_address &serverAdr, int sock
 	msg.WriteLong( token );
 	msg.WriteLong( m_uiReservationStage );
 	msg.WriteLongLong( m_reservationCookie );
-#ifndef SWDS
+#if !defined( SWDS ) && !defined( NO_STEAM )
 	msg.WriteLongLong( Steam3Client().SteamUser()->GetSteamID().ConvertToUint64() );
 #else
 	msg.WriteLongLong( 0 );
@@ -2238,7 +2238,7 @@ bool CBaseClientState::NETMsg_PlayerAvatarData( const CNETMsg_PlayerAvatarData& 
 
 CNETMsg_PlayerAvatarData_t * CBaseClientState::AllocOwnPlayerAvatarData() const
 {
-#ifndef DEDICATED
+#if !defined( DEDICATED ) && !defined( NO_STEAM )	// the avatar comes from Steam
 	// If the game server is not GOTV then upload our own avatar data
 	extern ConVar sv_reliableavatardata;
 	if ( ( this == &GetBaseLocalClient() )

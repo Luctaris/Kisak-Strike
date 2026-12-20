@@ -805,18 +805,30 @@ bool CEngineAPI::SetStartupInfo( StartupInfo_t &info )
 		Error( "FATAL ERROR: Failed to connect with local Steam Client process!\n\nPlease make sure that you are running latest version of Steam Client.\nYou can check for Steam Client updates using Steam main menu:\n             Steam > Check for Steam Client Updates..." );
 		return false;
 	}
+#endif
 
+#if !defined( DEDICATED )
 	//
 	// Setup a search path for USRLOCAL data (configs / save games / etc.) that isn't intended to be shared across multiple accounts
 	//
 	if ( g_pFileSystem )
 	{
+#if !defined( NO_STEAM )
 		char chUserLocalDataFolder[ MAX_PATH ] = {};
+#endif
 		if ( char const * pszLocalOverride = getenv( "USRLOCAL" DLLExtTokenPaste2( VPCGAMECAPS ) ) )
 		{
 			Msg( "USRLOCAL path using environment setting '%s':\n%s\n", "USRLOCAL" DLLExtTokenPaste2( VPCGAMECAPS ), pszLocalOverride );
 			g_pFileSystem->AddSearchPath( pszLocalOverride, "USRLOCAL" );
 		}
+#if defined( NO_STEAM )
+		else
+		{
+			// The files go into the cfg folder of the game
+			Msg( "USRLOCAL path using the game folder:\n%s\n", com_gamedir );
+			g_pFileSystem->AddSearchPath( com_gamedir, "USRLOCAL" );
+		}
+#else
 		else if ( Steam3Client().SteamUser()->GetUserDataFolder( chUserLocalDataFolder, sizeof( chUserLocalDataFolder ) ) )
 		{
 			Msg( "USRLOCAL path using Steam profile data folder:\n%s\n", chUserLocalDataFolder );
@@ -826,6 +838,7 @@ bool CEngineAPI::SetStartupInfo( StartupInfo_t &info )
 		{
 			Warning( "USRLOCAL path not found!\n" );
 		}
+#endif
 	}
 #endif
 
@@ -2076,6 +2089,7 @@ void Sys_Version( bool bDedicated )
 	// If the magic number is found in the perforce.inf then we are running from Perforce
 	g_bRunningFromPerforce = ( unFSMagicNumber == 2190015756ull / 2 );
 
+#if !defined( NO_STEAM )
 	if ( g_unSteamAppID != k_uAppIdInvalid && ( !g_pFileSystem->IsSteam() || bDedicated || g_bRunningFromPerforce ) )
 	{
 		// steamclient.dll doesn't know about steam.inf files in mod folder,
@@ -2098,6 +2112,7 @@ void Sys_Version( bool bDedicated )
 		AssertMsg( !g_pFileSystem->FileExists( "perforce.inf" ), "<mod dir>\\perforce.inf included in a steam cache, remove it!" );
 	}
 #endif // _WIN32
+#endif // !NO_STEAM
 #endif 
 }
 

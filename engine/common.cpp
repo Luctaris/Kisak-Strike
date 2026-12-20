@@ -894,11 +894,11 @@ void COM_InitFilesystem( const char *pFullModPath )
 
 	if ( IsPC() )
 	{
-#if !defined( NO_STEAM )
 		if ( CommandLine()->CheckParm( "-language" ) )
 		{
 			Q_strncpy( language, CommandLine()->ParmValue( "-language", "english"), sizeof( language ) );
 		}
+#if !defined( NO_STEAM )
 		else
 		{
 			// get Steam client language

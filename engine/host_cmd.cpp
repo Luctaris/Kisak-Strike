@@ -166,6 +166,9 @@ ConVar voice_inputfromfile("voice_inputfromfile", "0",FCVAR_RELEASE, "Get voice 
 
 uint GetSteamAppID()
 {
+#if defined( NO_STEAM )
+	return 730;	// CS:GO
+#else
 #ifndef DEDICATED
 	if ( Steam3Client().SteamUtils() )
 		return Steam3Client().SteamUtils()->GetAppID();
@@ -175,10 +178,14 @@ uint GetSteamAppID()
 		return Steam3Server().SteamGameServerUtils()->GetAppID();
 
 	return 215;	// defaults to Source SDK Base (215) if no steam.inf can be found.
+#endif
 }
 
 EUniverse GetSteamUniverse()
 {
+#if defined( NO_STEAM )
+	return k_EUniversePublic;
+#else
 #ifndef DEDICATED
 	if ( Steam3Client().SteamUtils() )
 		return Steam3Client().SteamUtils()->GetConnectedUniverse();
@@ -188,6 +195,7 @@ EUniverse GetSteamUniverse()
 		return Steam3Server().SteamGameServerUtils()->GetConnectedUniverse();
 
 	return k_EUniverseInvalid;
+#endif
 }
 
 // Globals
@@ -609,13 +617,19 @@ void Host_PrintStatus( cmd_source_t commandSource, void ( *print )(const char *f
 			break;
 	}
 	
+#if defined( NO_STEAM )
+	const char *pchServerSteamID = "";
+#else
+	const char *pchServerSteamID = Steam3Server().GetGSSteamID().IsValid() ? Steam3Server().GetGSSteamID().Render() : "[INVALID_STEAMID]";
+#endif
+
 	if ( bWithAddresses )
 	{
 		print( "version : %s/%d %d/%d %s %s %s %s\n",
 			Sys_GetVersionString(), GetHostVersion(),
 			GetServerVersion(), build_number(),
 			bGSSecure ? "secure" : "insecure", pchSecureReasonString,
-			Steam3Server().GetGSSteamID().IsValid() ? Steam3Server().GetGSSteamID().Render() : "[INVALID_STEAMID]", pchUniverse );
+			pchServerSteamID, pchUniverse );
 	}
 	else
 	{

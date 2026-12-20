@@ -71,6 +71,18 @@ void CClientSteamContext::Activate()
 #endif
 }
 
+CSteamID CClientSteamContext::GetLocalPlayerSteamID()
+{
+#if defined( NO_STEAM )
+	player_info_t info;
+	if ( engine->GetPlayerInfo( engine->GetLocalPlayer(), &info ) )
+		return CSteamID( info.xuid );
+	return CSteamID();
+#else
+	return SteamUser() ? SteamUser()->GetSteamID() : m_SteamIDLocalPlayer;
+#endif
+}
+
 void CClientSteamContext::UpdateLoggedOnState()
 {
 	bool bPreviousLoggedOn = m_bLoggedOn;

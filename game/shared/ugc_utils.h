@@ -22,6 +22,10 @@ bool UnzipFile( const char* szPathToZipFile, const char* szOutputDir = NULL );
 
 bool UGCUtil_IsOfficialMap( PublishedFileId_t id );
 
+PublishedFileId_t GetMapIDFromMapPath( const char *pMapPath ); // get the map workshop ID by passing the full map path
+
+bool UGCUtil_TimestampFile( const char *pFileRelativePath, uint32 uTimestamp );
+
 #if !defined( NO_STEAM ) && !defined ( _PS3 )
 
 #include "steam/steam_api.h"
@@ -38,10 +42,6 @@ DECLARE_LOGGING_CHANNEL( LOG_WORKSHOP );
 class CUGCFileRequestManager;
 
 extern ISteamRemoteStorage *GetISteamRemoteStorage();
-
-PublishedFileId_t GetMapIDFromMapPath( const char *pMapPath ); // get the map workshop ID by passing the full map path
-
-bool UGCUtil_TimestampFile( const char *pFileRelativePath, uint32 uTimestamp );
 
 void UGCUtil_Init();
 void UGCUtil_Shutdown();

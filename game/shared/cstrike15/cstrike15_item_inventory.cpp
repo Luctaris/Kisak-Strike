@@ -280,8 +280,10 @@ int g_nLoadoutActionBatchLastFrame = 0;
 //-----------------------------------------------------------------------------
 bool CCSInventoryManager::EquipItemInLoadout( int iTeam, int iSlot, itemid_t iItemID, bool bSwap /*= false*/ )
 {
+#if !defined( NO_STEAM )
 	if ( !steamapicontext || !steamapicontext->SteamUser() )
 		return false;
+#endif
 
 	if ( econ_debug_loadout_ui.GetBool() && g_nLoadoutActionBatchLastFrame != gpGlobals->framecount )
 	{
@@ -601,11 +603,15 @@ CEconItemView *CCSInventoryManager::GetItemInLoadoutForTeam( int iTeam, int iSlo
 	if ( !pID )
 	{
 		// If they didn't specify a steamID, use the local player
+#if defined( NO_STEAM )
+		return m_pLocalInventory ? m_pLocalInventory->GetItemInLoadout( iTeam, iSlot ) : GetBaseItemForTeam( iTeam, iSlot );
+#else
 		if ( !steamapicontext || !steamapicontext->SteamUser() )
 			return NULL;
 
 		CSteamID localSteamID = steamapicontext->SteamUser()->GetSteamID();
 		pID = &localSteamID;
+#endif
 	}
 #endif
 

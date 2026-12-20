@@ -9911,7 +9911,6 @@ bool CBasePlayer::HandleVoteCommands( const CCommand &args )
 }
 
 
-#if !defined(NO_STEAM)
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -9937,7 +9936,6 @@ uint64 CBasePlayer::GetSteamIDAsUInt64( void )
 		return steamIDForPlayer.ConvertToUint64();
 	return 0;
 }
-#endif // NO_STEAM
 
 
 

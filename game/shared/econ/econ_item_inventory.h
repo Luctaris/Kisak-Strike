@@ -15,9 +15,7 @@
 #include "econ_item_view.h"
 #include "utlsortvector.h"
 
-#if !defined(NO_STEAM)
 #include "steam/steam_api.h"
-#endif // NO_STEAM
 
 
 class CPlayerInventory;

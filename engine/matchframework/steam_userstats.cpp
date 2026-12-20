@@ -18,13 +18,43 @@
 
 extern IVEngineClient *engineClient;
 
-#define STEAM_STATS_RETRY_INTERVAL 10.0f
-
 CSteamUserStatsLoader &SteamUserStatsLoader()
 {
 	static CSteamUserStatsLoader s_SteamUserStatsLoader;
 	return s_SteamUserStatsLoader;
 }
+
+#if defined( NO_STEAM )
+
+// There are no stats to wait for, but the config of the player is only loaded
+// (and saved later) once everyone was told that they are there.
+
+CSteamUserStatsLoader::CSteamUserStatsLoader() :
+	m_bReady( false )
+{
+}
+
+void CSteamUserStatsLoader::Init()
+{
+	m_bReady = false;
+}
+
+void CSteamUserStatsLoader::Update()
+{
+	if ( m_bReady )
+		return;
+
+	m_bReady = true;
+	OnStatsReady();
+}
+
+void CSteamUserStatsLoader::Shutdown()
+{
+}
+
+#else // NO_STEAM
+
+#define STEAM_STATS_RETRY_INTERVAL 10.0f
 
 CSteamUserStatsLoader::CSteamUserStatsLoader() :
 	m_eRequestState( NOT_REQUESTED ),
@@ -89,7 +119,13 @@ void CSteamUserStatsLoader::Steam_OnUserStatsReceived( UserStatsReceived_t *pPar
 
 	DevMsg( "Steam stats retrieved.\n" );
 	m_flRetryTime = 0;
+	OnStatsReady();
+}
 
+#endif // NO_STEAM
+
+void CSteamUserStatsLoader::OnStatsReady()
+{
 	// Tell everyone who needs the stats
 	if ( IGameEvent *event = g_GameEventManager.CreateEvent( "user_data_downloaded" ) )
 	{

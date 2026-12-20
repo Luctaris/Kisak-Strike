@@ -29,6 +29,7 @@ void Filter_SendBan( const ns_address& adr );
 const char *GetUserIDString( const USERID_t& id );
 
 bool Filter_IsUserBanned( const USERID_t& userid );
+USERID_t *Filter_Steam64bitIdToUserID( uint64 uiAccountID );
 
 extern CUtlVector< ipfilter_t > g_IPFilters;
 extern CUtlVector< userfilter_t > g_UserFilters;

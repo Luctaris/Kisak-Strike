@@ -1244,9 +1244,7 @@ void Host_WriteConfiguration( const int iController, const char *filename )
 			return;
 		}
 
-#if defined(NO_STEAM)
-		AssertMsg( false, "SteamCloud not available on Xbox 360. Badger Martin to fix this." );
-#else
+#if !defined(NO_STEAM)
 		ISteamRemoteStorage *pRemoteStorage =
 #ifdef _PS3
 			::SteamRemoteStorage();

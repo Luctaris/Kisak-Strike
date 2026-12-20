@@ -86,6 +86,7 @@
 #include "hltvreplaysystem.h"
 #include "netmessages.h"
 #include "playerdecals_signature.h"
+#include "clientsteamcontext.h"
 
 #if defined ( _X360 )
 #include "ixboxsystem.h"
@@ -671,11 +672,14 @@ void ClientModeCSNormal::Init()
 
 	m_hCurrentColorCorrection = NULL;
 
+#if !defined( NO_STEAM )
 	m_CallbackScreenshotRequested.Register( this, &ClientModeCSNormal::OnScreenshotRequested );
+#endif
 
 	EnableSteamScreenshots( true );
 }
 
+#if !defined( NO_STEAM )
 void ClientModeCSNormal::OnScreenshotRequested( ScreenshotRequested_t *pParam )
 {
 	// Steam has requested a screenshot, act as if the key currently bound to screenshots
@@ -683,6 +687,7 @@ void ClientModeCSNormal::OnScreenshotRequested( ScreenshotRequested_t *pParam )
 	KeyInput( 0, BUTTON_CODE_INVALID, "screenshot" );
 	engine->ClientCmd( "screenshot" );
 }
+#endif // !NO_STEAM
 
 
 void ClientModeCSNormal::InitViewport()
@@ -2577,7 +2582,7 @@ void ClientModeCSNormal::FireGameEvent( IGameEvent *event )
 					}
 				}
 			}
-			else if ( unAccountID == steamapicontext->SteamUser()->GetSteamID().GetAccountID() )
+			else if ( unAccountID == ClientSteamContext().GetLocalPlayerSteamID().GetAccountID() )
 			{
 				// Local player got a gift!
 				wchar_t wszPlayerName[MAX_DECORATED_PLAYER_NAME_LENGTH] = {};
@@ -3191,11 +3196,11 @@ bool __MsgFunc_PlayerDecalDigitalSignature( const CCSUsrMsg_PlayerDecalDigitalSi
 	PlayerSprayClientRequestData_t data = s_mapClientDigitalSignatureRequests.Element( idx );
 	s_mapClientDigitalSignatureRequests.RemoveAt( idx );
 
-	static CSteamID s_mysteamid = steamapicontext->SteamUser()->GetSteamID();
+	CSteamID mysteamid = ClientSteamContext().GetLocalPlayerSteamID();
 
 	// Ensure that creation time is within reasonable range from when it was requested
 	// and all the fields match
-	if ( s_mysteamid.GetAccountID() != msg.data().accountid() ) return true;
+	if ( mysteamid.GetAccountID() != msg.data().accountid() ) return true;
 	if ( data.m_nEquipSlot != msg.data().equipslot() ) return true;
 	if ( data.m_nDefIdx != msg.data().tx_defidx() ) return true;
 	if ( data.m_unTintID != msg.data().tint_id() ) return true;
@@ -3276,11 +3281,11 @@ void PlayerDecalDataSendActionSprayToServer( int nSlot )
 	s_mapClientDigitalSignatureRequests.RemoveAll();
 	s_mapClientDigitalSignatureRequests.InsertOrReplace( nRandomKey, data );
 
-	static CSteamID s_mysteamid = steamapicontext->SteamUser()->GetSteamID();
+	CSteamID mysteamid = ClientSteamContext().GetLocalPlayerSteamID();
 
 	CCSUsrMsg_PlayerDecalDigitalSignature msg;
 	PlayerDecalDigitalSignature &dd = *msg.mutable_data();
-	dd.set_accountid( s_mysteamid.GetAccountID() );
+	dd.set_accountid( mysteamid.GetAccountID() );
 	dd.set_equipslot( data.m_nEquipSlot );
 	dd.set_tx_defidx( data.m_nDefIdx );
 	dd.set_tint_id( data.m_unTintID );

@@ -1911,8 +1911,10 @@ void CBaseGamesPage::OnRefreshServer( int serverID )
 //-----------------------------------------------------------------------------
 void CBaseGamesPage::OnViewWorkshop( int serverID )
 {
+#if !defined(NO_STEAM)
 	gameserveritem_t *pServer = ServerBrowserDialog().GetServer( serverID );
 	ViewCommunityMapsInWorkshop( pServer ? GetMapIDFromMapPath( pServer->m_szMap ) : 0 );
+#endif
 }
 
 //-----------------------------------------------------------------------------

@@ -23,6 +23,11 @@ public:
 	void Shutdown();
 
 private:
+	void OnStatsReady();
+
+#if defined( NO_STEAM )
+	bool m_bReady;
+#else
 	enum RequestState_t
 	{
 		NOT_REQUESTED,
@@ -34,6 +39,7 @@ private:
 	float m_flRetryTime;	// When to request again after a failure, 0 if the request hasn't failed
 
 	STEAM_CALLBACK_MANUAL( CSteamUserStatsLoader, Steam_OnUserStatsReceived, UserStatsReceived_t, m_CallbackOnUserStatsReceived );
+#endif
 };
 
 CSteamUserStatsLoader &SteamUserStatsLoader();
