@@ -75,11 +75,10 @@ These belong inside of your `../game/` folder.
 ## Launch
 `./csgo_linux64`
 
-## SteamIDs
-Servers make the SteamID of a player from their IP address and the secret key in `csgo/cfg/steamid_hash.key`, which is created when the first player joins. Copy that file to your other servers if players should have the same SteamID there.
+## SteamIDs (NO_STEAM option)
+Building with -DNO_STEAM=1 allows playing with Steam not installed. Previously a Steam emulator module (libsteam_api.so) had to be used to play without Steam installed. With NO_STEAM, `libsteam_api.so` no longer needed. Servers generate the SteamID of a player from their connecting IP address and hash against it using a secret key in the server's cfg directory `csgo/cfg/steamid_hash.key`, which is created when the first player joins the server. If an existing key file is present, the server will use it to respect previous bans.
 
-
-
+If players are on the same connection (multiple computers from single home connection), currently the generated SteamID is just counted up by 1 for every new incoming connection. Bans affect all connections under this setup. Work TBD for hardware-based client detection.
 
 ## License(s)
 ##### Any contributions made to Kisak-Strike will be considered donations to the public domain.
