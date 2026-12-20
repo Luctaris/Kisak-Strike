@@ -119,6 +119,7 @@ public:
 	
 	virtual bool	IsPlayingBack( void ) const = 0; // true if demo loaded and playing back
 	virtual bool	IsPlaybackPaused( void ) const = 0; // true if playback paused
+	virtual bool	CheckPausedPlayback( void ) { return IsPlaybackPaused(); } // ends a timed pause when its time is up; true if still paused
 	virtual bool	IsPlayingTimeDemo( void ) const = 0; // true if playing back in timedemo mode
 	virtual bool	IsSkipping( void ) const = 0; // true, if demo player skipping trough packets
 	virtual bool	CanSkipBackwards( void ) const = 0; // true if demoplayer can skip backwards

@@ -1252,6 +1252,14 @@ void CBaseModPanel::OnLevelLoadingFinished()
 		GetViewPortInterface()->ShowPanel( PANEL_ALL, false );
 		GetViewPortInterface()->UpdateAllPanels();
 	}
+
+#if defined( INCLUDE_ROCKETUI )
+	// A demo is already running, so don't wait for a click on Continue
+	if ( engine->IsPlayingDemo() && RocketLoadingScreenDocument::IsVisible() )
+	{
+		RocketLoadingScreenDocument::ShowPanel( false );
+	}
+#endif
 }
 
 //-----------------------------------------------------------------------------

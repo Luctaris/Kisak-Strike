@@ -472,7 +472,8 @@ void C_CS_PlayerResource::UpdatePlayerName( int slot )
 
 	bool bGetProPlayerName = bUseTournamentContentStandards;
 
-	if ( IsConnected( slot ) && ( pLocalPlayer->IsSpectator( ) || pLocalPlayer->IsHLTV( ) ) && bGetProPlayerName )
+	// No local player yet: happens at the start of a demo
+	if ( IsConnected( slot ) && pLocalPlayer && ( pLocalPlayer->IsSpectator( ) || pLocalPlayer->IsHLTV( ) ) && bGetProPlayerName )
 	{
 		CProPlayerData const *pProPlayerData = pProPlayerData = GEconItemSchema( ).GetProPlayerDataByAccountID( GetXuid( index ) );
 

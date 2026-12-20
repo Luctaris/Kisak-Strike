@@ -3308,6 +3308,14 @@ void _Host_RunFrame (float time)
 			prevremainder = 0;
 
 	#if !defined(DEDICATED)
+		if ( demoplayer->IsPlaybackPaused() )
+		{
+			// A paused demo runs no ticks, and these normally run once per tick. Without them
+			// "demo_pause <seconds>" never ends, and rcon and the net console can't resume the demo.
+			NET_RunFrame( Plat_FloatTime() );
+			demoplayer->CheckPausedPlayback();
+		}
+
 		if ( !demoplayer->IsPlaybackPaused() )
 	#endif
 		{

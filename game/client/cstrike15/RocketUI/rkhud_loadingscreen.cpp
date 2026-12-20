@@ -87,7 +87,8 @@ void RocketLoadingScreenDocument::ShowPanel(bool bShow, bool immediate)
         }
 
         // if we were visible, we need to join the game most likely and show the team select.
-        if( m_bVisible )
+        // A demo has no team to join, and the menu would stay over the picture and take the mouse.
+        if( m_bVisible && !engine->IsPlayingDemo() )
         {
             engine->ClientCmd_Unrestricted( "joingame" );
             RocketTeamMenuDocument::ShowPanel( true );

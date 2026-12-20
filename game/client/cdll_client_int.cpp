@@ -4818,8 +4818,9 @@ void CHLClient::PrepareSignedEvidenceData( void *pvData, int numBytes, CDemoPlay
 
 bool CHLClient::ShouldSkipEvidencePlayback( CDemoPlaybackParameters_t const *pPlaybackParameters )
 {
-	/* Removed for partner depot */
-	return true;
+	// Valve removed the code that skipped to the interesting parts of Overwatch evidence.
+	// The engine asks this for every demo, and "true" makes it race to the end.
+	return false;
 }
 
 #if defined( INCLUDE_SCALEFORM )

@@ -87,7 +87,7 @@ public:	// other public functions
 	void	MarkFrame( float flFPSVariability );
 	void	SetBenchframe( int tick, const char *filename );
 	void	ResyncDemoClock( void );
-	bool	CheckPausedPlayback( void );
+	virtual bool	CheckPausedPlayback( void ) OVERRIDE;
 	void	WriteTimeDemoResults( void );
 	bool	ParseAheadForInterval( int curtick, int intervalticks );
 	void	InterpolateDemoCommand( int nSlot, int targettick, DemoCommandQueue& prev, DemoCommandQueue& next );

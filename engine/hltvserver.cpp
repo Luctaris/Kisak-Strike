@@ -1214,13 +1214,17 @@ void CHLTVServer::StopRecordingAndFreeFrames( bool bFreeFrames, const CGameInfo 
 	if( bFreeFrames )
 		m_CurrentFrame = NULL;
 
+	//Events broadcast since the last written frame are still waiting (auto director shots, for example). They go out
+	//with the first frame below. Without them a demo recorded entirely within tv_delay has no camera.
+
 	//flush any remaining current frames that we have
 	while ( pFrame )
 	{
 		// restore string tables for this time
 		int nFrameTick = pFrame->tick_count;
 		RestoreTick( pFrame->tick_count );
-		m_DemoRecorder.WriteFrame( pFrame );
+		m_DemoRecorder.WriteFrame( pFrame, &m_DemoEventWriteBuffer );
+		m_DemoEventWriteBuffer.Reset();
 		pFrame = static_cast< CHLTVFrame *> (pFrame->m_pNext );
 
 		//and clean up the memory for this frame if we need to
@@ -1236,7 +1240,8 @@ void CHLTVServer::StopRecordingAndFreeFrames( bool bFreeFrames, const CGameInfo 
 
 		ExpandDeltaFramesToTick( nExpandFrameTick );
 		RestoreTick( nExpandFrameTick );
-		m_DemoRecorder.WriteFrame( pExpandedFrame );
+		m_DemoRecorder.WriteFrame( pExpandedFrame, &m_DemoEventWriteBuffer );
+		m_DemoEventWriteBuffer.Reset();
 
 		//and clean up the memory for this frame if we need to
 		if( bFreeFrames )

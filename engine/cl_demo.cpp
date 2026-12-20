@@ -3942,7 +3942,7 @@ CON_COMMAND( demo_goto, "Skips to location in demo." )
 	if ( args.ArgC() < 2 )
 	{
 		Msg( "Syntax: demo_goto <tick> [relative] [pause]\n" );
-		Msg( "  eg: 'demo_gototick 6666' or 'demo_gototick 25%' or 'demo_gototick 42min'\n" );
+		Msg( "  eg: 'demo_gototick 6666' or 'demo_gototick 25%%' or 'demo_gototick 42min'\n" );
 
 		if ( demoplayer && demoplayer->IsPlayingBack() )
 		{

@@ -72,7 +72,7 @@ public:
 protected:
 	bool StartStreamingInternal();
 	void ResyncDemoClock();
-	bool CheckPausedPlayback( void );
+	virtual bool CheckPausedPlayback( void ) OVERRIDE;
 	bool PreparePacket( void ); // read packet from demo file
 	void ReadCmdHeader( unsigned char& cmd, int& tick, int &nPlayerSlot );
 	void ResyncStream();
