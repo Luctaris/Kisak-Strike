@@ -2060,13 +2060,19 @@ void CShaderDeviceDx8::SetPresentParameters( void* hWnd, int nAdapter, const Sha
 
 	if ( info.m_nAASamples > 0 && ( m_PresentParameters.SwapEffect == D3DSWAPEFFECT_DISCARD ) )
 	{
-		D3DMULTISAMPLE_TYPE multiSampleType = ComputeMultisampleType( info.m_nAASamples );
+		int nAASamples = info.m_nAASamples;
+#ifdef DX_TO_GL_ABSTRACTION
+		// OpenGL has at most 8 samples here, and no CSAA, so 16x uses 8x
+		nAASamples = MIN( nAASamples, 8 );
+#endif
+		D3DMULTISAMPLE_TYPE multiSampleType = ComputeMultisampleType( nAASamples );
 		DWORD nQualityLevel;
 
+#ifndef DX_TO_GL_ABSTRACTION
 		// FIXME: Should we add the quality level to the ShaderAdapterMode_t struct?
 		// 16x on nVidia refers to CSAA or "Coverage Sampled Antialiasing"
 		const HardwareCaps_t &adapterCaps = g_ShaderDeviceMgrDx8.GetHardwareCaps( nAdapter );
-		if ( ( info.m_nAASamples == 16 ) && ( adapterCaps.m_VendorID == VENDORID_NVIDIA ) )
+		if ( ( nAASamples == 16 ) && ( adapterCaps.m_VendorID == VENDORID_NVIDIA ) )
 		{
 			multiSampleType = ComputeMultisampleType(4);
 			hr = D3D()->CheckDeviceMultiSampleType( nAdapter, DX8_DEVTYPE, 
@@ -2083,6 +2089,7 @@ void CShaderDeviceDx8::SetPresentParameters( void* hWnd, int nAdapter, const Sha
 			}
 		}
 		else	// Regular MSAA on any old vendor
+#endif
 		{
 			hr = D3D()->CheckDeviceMultiSampleType( nAdapter, DX8_DEVTYPE, 
 				m_PresentParameters.BackBufferFormat, m_PresentParameters.Windowed, 
