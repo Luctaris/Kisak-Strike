@@ -326,10 +326,9 @@ void COptionsScaleform::FlashReady( void )
 				{
 					const char * szName = NULL;
 					
-					IPlayerLocal *pProfile = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( XBX_GetActiveUserId() );
-					if ( pProfile )
+					if ( steamapicontext->SteamFriends() )
 					{
-						szName = pProfile->GetName();
+						szName = steamapicontext->SteamFriends()->GetPersonaName();
 					}
 
 					if ( !szName )

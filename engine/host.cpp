@@ -155,7 +155,6 @@
 #include "vgui_baseui_interface.h"
 #endif
 
-#include "matchmaking/mm_helpers.h"
 #include "ixboxsystem.h"
 #if defined( INCLUDE_SCALEFORM )
 #include "scaleformui/scaleformui.h"
@@ -179,7 +178,6 @@ extern ConVar cl_cloud_settings;
 void NET_Init( bool bDedicated );
 void CL_SetPagedPoolInfo();
 extern char	*CM_EntityString( void );
-bool XBX_SetProfileDefaultSettings( int iController );
 extern ConVar host_map;
 extern ConVar sv_cheats;
 
@@ -1060,150 +1058,6 @@ void CHostSubscribeForProfileEvents::OnEvent( KeyValues *pEvent )
 		int iController = pEvent->GetInt( "iController" );
 		Host_ReadConfiguration( iController, false );
 	}
-	if ( !Q_stricmp( szEvent, "OnProfileDataLoadFailed" ) )
-	{
-#if defined ( _X360 )
-		int iController = pEvent->GetInt( "iController" );
-		int iSlot = XBX_GetSlotByUserId( iController );
-		
-		ECommandMsgBoxSlot slot = CMB_SLOT_FULL_SCREEN;
-		char cmdLine[80];
-
-		if ( iSlot == 0 )
-		{
-			sprintf( cmdLine, "boot_to_start_and_reset_config 0" );
-			slot = CMB_SLOT_PLAYER_0;
-		}
-		else
-		{
-			sprintf( cmdLine, "boot_to_start_and_reset_config 1" );
-			slot = CMB_SLOT_PLAYER_1;
-		}
-		if ( !GetGameUI()->IsInLevel() )
-		{
-			slot = CMB_SLOT_FULL_SCREEN;
-		}
-
-		if ( !g_pXboxSystem->IsArcadeTitleUnlocked() )
-		{
-			GetGameUI()->CreateCommandMsgBoxInSlot( 
-				slot, 
-				"#SFUI_GameUI_ProfileDataLoadFailedTitle", 
-				"#SFUI_GameUI_ProfileDataLoadFailedTrialMsg", 
-				true, 
-				false,  
-				"boot_to_start", 
-				NULL,
-				NULL, 
-				NULL );
-
-			return;
-		}
-
-		GetGameUI()->CreateCommandMsgBoxInSlot( 
-			slot, 
-			"#SFUI_GameUI_ProfileDataLoadFailedTitle", 
-			"#SFUI_GameUI_ProfileDataLoadFailedMsg", 
-			true, 
-			true, 
-			cmdLine, 
-			"boot_to_start", 
-			NULL, 
-			NULL );
-#endif
-	}
-	if ( !Q_stricmp( szEvent, "OnProfileDataWriteFailed" ) )
-	{
-#if defined ( _X360 )
-		int iController = pEvent->GetInt( "iController" );
-		int iSlot = XBX_GetSlotByUserId( iController );
-
-		ECommandMsgBoxSlot slot = CMB_SLOT_FULL_SCREEN;
-		if ( GetGameUI()->IsInLevel() )
-		{
-			if ( iSlot == 0 )
-			{
-				slot = CMB_SLOT_PLAYER_0;
-			}
-			else
-			{
-				slot = CMB_SLOT_PLAYER_1;
-			}
-		}
-
-		// are we in trial mode?
-		if ( !g_pXboxSystem->IsArcadeTitleUnlocked() )
-		{
-			GetGameUI()->CreateCommandMsgBoxInSlot( 
-				slot, 
-				"#SFUI_TrialMUPullTitle", 
-				"#SFUI_TrialMUPullMsg", 
-				true, 
-				false, 
-				"boot_to_start", 
-				NULL, 
-				NULL, 
-				NULL );
-
-			return;
-		}
-
-		GetGameUI()->CreateCommandMsgBoxInSlot( 
-			slot, 
-			"#SFUI_GameUI_ProfileDataWriteFailedTitle", 
-			"#SFUI_GameUI_ProfileDataWriteFailedMsg", 
-			true, 
-			false, 
-			NULL, 
-			NULL, 
-			NULL, 
-			NULL );
-#endif
-	}
-
-#if defined ( _X360 )
-
-	else if ( !Q_stricmp( szEvent, "OnProfilesChanged" ) )
-	{
-
-		// $TODO(hpe) this needs reworked for split screen; currently, will reset configs for all players when one active player signs out
-		Host_ResetGlobalConfiguration();
-		for ( DWORD iSplitscreenSlot = 0; iSplitscreenSlot < XBX_GetNumGameUsers(); ++ iSplitscreenSlot )
-		{
-			Host_ResetConfiguration( XBX_GetUserId( iSplitscreenSlot ) );
-		}
-
-	}
-
-#endif
-
-#if defined ( _PS3 )
-
-	else if ( !Q_stricmp( szEvent, "ResetConfiguration" ) )
-	{
-		int iController = pEvent->GetInt( "iController" );
-		// $TODO(hpe) this needs reworked for split screen; currently, will reset configs for all players when one active player signs out
-		Host_ResetGlobalConfiguration();
-		Host_ResetConfiguration( iController );
-		Host_WriteConfiguration( iController, "" );
-	}
-
-#endif
-
-}
-#endif
-
-#ifdef _GAMECONSOLE
-void Console_UpdateNotificationPosition()
-{
-	static ConVarRef closecaption( "closecaption" );
-	static ConVarRef cc_subtitles( "cc_subtitles" );
-	bool bSubtitled = ( ( closecaption.IsValid() && closecaption.GetBool() ) ||
-		( cc_subtitles.IsValid() && cc_subtitles.GetBool() ) );
-#ifdef _X360
-	XNotifyPositionUI( bSubtitled ? XNOTIFYUI_POS_TOPRIGHT : XNOTIFYUI_POS_BOTTOMCENTER );
-	Msg( "XNotifyPositionUI: %s\n", bSubtitled ? "TOPRIGHT" : "BOTTOMCENTER" );
-#endif
 }
 #endif
 
@@ -1265,167 +1119,6 @@ void UseDefaultBindings( void )
 
 static bool g_bConfigCfgExecuted[MAX_SPLITSCREEN_CLIENTS];
 
-enum SyncCvarValueWithPlayerTitleDataPolicy_t
-{
-	CVARWRITETD,
-	CVARREADTD
-};
-static void SyncCvarValueWithPlayerTitleData( IPlayerLocal *pPlayer, ConVar *cv, TitleDataFieldsDescription_t const *pField, SyncCvarValueWithPlayerTitleDataPolicy_t eCV )
-{
-	switch( pField->m_eDataType )
-	{
-	case TitleDataFieldsDescription_t::DT_float:
-		if ( eCV == CVARWRITETD )
-			TitleDataFieldsDescriptionSetValue<float>( pField, pPlayer, cv->GetFloat() );
-		else if ( eCV == CVARREADTD )
-			cv->SetValue( TitleDataFieldsDescriptionGetValue<float>( pField, pPlayer ) );
-		break;
-	case TitleDataFieldsDescription_t::DT_uint32:
-		if ( eCV == CVARWRITETD )
-			TitleDataFieldsDescriptionSetValue<int32>( pField, pPlayer, cv->GetInt() );
-		else if ( eCV == CVARREADTD )
-			cv->SetValue( TitleDataFieldsDescriptionGetValue<int32>( pField, pPlayer ) );
-		break;
-	case TitleDataFieldsDescription_t::DT_uint16:
-		if ( eCV == CVARWRITETD )
-			TitleDataFieldsDescriptionSetValue<int16>( pField, pPlayer, cv->GetInt() );
-		else if ( eCV == CVARREADTD )
-			cv->SetValue( TitleDataFieldsDescriptionGetValue<int16>( pField, pPlayer ) );
-		break;
-	case TitleDataFieldsDescription_t::DT_uint8:
-		if ( eCV == CVARWRITETD )
-			TitleDataFieldsDescriptionSetValue<int8>( pField, pPlayer, cv->GetInt() );
-		else if ( eCV == CVARREADTD )
-			cv->SetValue( TitleDataFieldsDescriptionGetValue<int8>( pField, pPlayer ) );
-		break;
-	case TitleDataFieldsDescription_t::DT_BITFIELD:
-		if ( eCV == CVARWRITETD )
-			TitleDataFieldsDescriptionSetBit( pField, pPlayer, cv->GetBool() );
-		else if ( eCV == CVARREADTD )
-			cv->SetValue( !!TitleDataFieldsDescriptionGetBit( pField, pPlayer ) );
-		break;
-	}
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Write out our 360 exclusive settings to internal storage
-//-----------------------------------------------------------------------------
-void Host_WriteConfiguration_Console( const int iController, bool bVideoConfig )
-{
-	// sb: FIXME(hpe) only write if we had a valid read so we don't accidentally wipe out valid data
-#ifdef _GAMECONSOLE
-	DevMsg( "Host_WriteConfiguration_Console for ctrlr%d (%s)\n", iController, bVideoConfig ? "video" : "controls" );
-
-	if ( iController < 0 )
-		return;
-
-	if ( !g_pMatchFramework || !g_pMatchFramework->GetMatchTitle() )
-		return;
-
-	IPlayerLocal *pPlayer = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController );
-	if ( !pPlayer )
-		return;
-
-#if defined ( _X360 )
-	if ( !pPlayer->IsTitleDataValid() )
-		return;
-#endif
-
-#ifndef GAME_DLL
-	if ( g_pXboxSystem->IsArcadeTitleUnlocked() )
-	{
-		IGameEvent *event = g_GameEventManager.CreateEvent( "write_game_titledata" );
-		if ( event )
-		{
-			event->SetInt( "controllerId", iController );
-			g_GameEventManager.FireEventClientSide( event );
-		}
-	}
-#endif
-
-	int iSlot = XBX_GetSlotByUserId( iController );
-
-	// check version number for title data block 3
-	TitleDataFieldsDescription_t const *fields = g_pMatchFramework->GetMatchTitle()->DescribeTitleDataStorage();
-	if ( !fields )
-		return;
-
-#if defined ( _X360 )
-
-	TitleDataFieldsDescription_t const *versionField = TitleDataFieldsDescriptionFindByString( fields, "TITLEDATA.BLOCK3.VERSION" );
-	if ( !versionField || versionField->m_eDataType != TitleDataFieldsDescription_t::DT_uint16)
-	{
-		Warning( "Host_WriteConfiguration_Console missing or incorrect type TITLEDATA.BLOCK3.VERSION\n" );
-		return;
-	}
-
-	ConVarRef cl_titledataversionblock3 ( "cl_titledataversionblock3" );
-	TitleDataFieldsDescriptionSetValue<uint16>( versionField, pPlayer, cl_titledataversionblock3.GetInt() );
-
-#endif
-
-	// On consoles - store guest user's convars in primary user's profile data
-	char const *szUsrField = "";
-	if ( XBX_GetUserIsGuest( iSlot ) && !bVideoConfig )
-	{
-		IPlayerLocal *pPlayerPrimary = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( XBX_GetPrimaryUserId() );
-		if ( pPlayerPrimary )
-		{
-			if ( TitleDataFieldsDescription_t const *pOffset = TitleDataFieldsDescriptionFindByString( fields, TITLE_DATA_PREFIX "CFG.usrSS.version" ) )
-			{
-				pPlayer = pPlayerPrimary;
-				szUsrField = "SS";
-			}
-		}
-	}
-
-	int numLoops = 1;
-#if defined (CSTRIKE15)
-	// Console CStrike15 we want to always save both usr and sys Convars
-	numLoops = 2;
-#endif
-
-	for ( int loopCount=0; loopCount<numLoops; ++loopCount )
-	{
-		// second pass toggle bVideoConfig to go from sys to usr or vice versa
-		if ( loopCount == 1 )
-			bVideoConfig = !bVideoConfig;
-
-		CUtlVector< ConVar * > arrCVars;
-		cv->WriteVariables( NULL, iSlot, !bVideoConfig, &arrCVars );
-		for ( int k = 0; k < arrCVars.Count(); ++ k )
-		{
-			ConVar *cvSave = arrCVars[k];
-			char const *cvSaveName = cvSave->GetBaseName();
-			CFmtStr sFieldLookup( TITLE_DATA_PREFIX "CFG.%s%s.%s", bVideoConfig ? "sys" : "usr", szUsrField, cvSaveName );
-			TitleDataFieldsDescription_t const *pField = TitleDataFieldsDescriptionFindByString( fields, sFieldLookup );
-			if ( !pField )
-			{
-				Warning( "Host_WriteConfiguration_Console (%s#%d) - cannot save cvar %s\n", bVideoConfig ? "video" : "ctrlr", iController, cvSaveName );
-				continue;
-			}
-			SyncCvarValueWithPlayerTitleData( pPlayer, cvSave, pField, CVARWRITETD );
-		}
-
-		// reset the input parameter
-		if ( loopCount == 1 )
-			bVideoConfig = !bVideoConfig;
-	}
-
-	// Update the version number for the settings.  This is the main version number for PS3.
-	if ( TitleDataFieldsDescription_t const *pVersion = TitleDataFieldsDescriptionFindByString( fields, TITLE_DATA_PREFIX "CFG.sys.version" ) )
-	{
-		TitleDataFieldsDescriptionSetValue<int32>( pVersion, pPlayer, cl_configversion.GetInt() );
-	}
-
-	// Let the player manager save the user data
-	g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues( "OnProfilesWriteOpportunity", "reason", "settings" ) );
-
-	// Update notifications position
-	Console_UpdateNotificationPosition();
-#endif // #ifdef _GAMECONSOLE
-}
-
 bool Host_WasConfigCfgExecuted( const int iController )
 {
 	int iIndex = iController;
@@ -1448,86 +1141,16 @@ void Host_SetConfigCfgExecuted( const int iController, bool bExecuted = true )
 
 void Host_ResetGlobalConfiguration()
 {
-#ifdef _GAMECONSOLE
-	ACTIVE_SPLITSCREEN_PLAYER_GUARD( 0 );
-#endif
 
-#ifndef _GAMECONSOLE
 	// We exec our global default configuration for non-consoles
 	Cbuf_AddText( Cbuf_GetCurrentPlayer(), "exec config.global" PLATFORM_EXT ".cfg game\n" );
 	Cbuf_Execute();
-#else
-	CUtlVector< ConVar * > arrCVars;
-	cv->WriteVariables( NULL, 0, false, &arrCVars );
-	for ( int k = 0; k < arrCVars.Count(); ++ k )
-	{
-		ConVar *cvSave = arrCVars[k];
-		cvSave->Revert();
-		DevMsg( "Console reset global configuration: %s = \"%s\"\n", cvSave->GetName(), cvSave->GetString() );
-	}
-#endif
 
-#ifdef _GAMECONSOLE
-	// Update notifications position
-	Console_UpdateNotificationPosition();
-#endif
 }
 
 void Host_ResetConfiguration( const int iController )
 {
 
-#if defined ( _GAMECONSOLE )
-
-#ifndef SPLIT_SCREEN_STUBS
-
-	int iSlot = XBX_GetSlotByUserId( iController );
-	ACTIVE_SPLITSCREEN_PLAYER_GUARD( iSlot );
-
-#endif
-
-	// First, we exec our default configuration
-	Cbuf_AddText( Cbuf_GetCurrentPlayer(), "exec config" PLATFORM_EXT ".cfg game\n" );
-	Cbuf_Execute();
-
-#if defined ( _X360 )
-
-	// This will wipe out all achievement and stats but they'll be loaded from the xlast title data sync.
-	IGameEvent *event = g_GameEventManager.CreateEvent( "reset_game_titledata" );
-	if ( event )
-	{
-		event->SetInt( "controllerId", iController );
-		g_GameEventManager.FireEventClientSide( event );
-	}
-
-	// Get and set all our default setting we care about from the Xbox
-	XBX_SetProfileDefaultSettings( iController );
-
-	IPlayerLocal *pPlayer = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController );
-	if ( pPlayer )
-	{
-		pPlayer->SetIsTitleDataValid( true );
-	}
-
-#else
-
-#if defined( _PS3 )
-
-	char szScratch[MAX_PATH];
-	int iAllDevices = -1;
-	Q_snprintf( szScratch, sizeof(szScratch), "cl_reset_ps3_bindings %d %d", iController, iAllDevices );
-	Cbuf_AddText( Cbuf_GetCurrentPlayer(), szScratch );
-	Cbuf_Execute();
-
-#endif // _PS3
-
-
-	// Get and set all our default setting we care about.
-	XBX_SetProfileDefaultSettings( iController );
-
-#endif // _X360
-
-
-#endif // _GAMECONSOLE
 
 }
 
@@ -1555,13 +1178,6 @@ void Host_WriteConfiguration( const int iController, const char *filename )
 
 	if ( !filename )
 		filename = "config.cfg";
-	// Write to internal storage on the 360
-	if ( IsGameConsole() )
-	{
-		Host_WriteConfiguration_Console( iController, false );
-		return;
-	}
-	
 	if ( !host_initialized )
 	{
 		return;
@@ -1687,312 +1303,6 @@ void Host_WriteConfiguration( const int iController, const char *filename )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Retrieve and set any defaults from the user's gamer profile
-//-----------------------------------------------------------------------------
-bool XBX_SetProfileDefaultSettings( int iController )
-{
-	// These defined values can't play nicely with the PC, so we need to ignore them for that build target
-#ifdef _GAMECONSOLE
-	UserProfileData upd = {0};
-	if ( IPlayerLocal *pPlayerLocal = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController ) )
-	{
-		upd = pPlayerLocal->GetPlayerProfileData();
-	}
-
-	//
-	// Skill
-	//
-
-	int nSkillSetting = upd.difficulty;
-	int nResultSkill = 2;
-#ifdef _X360
-	switch( nSkillSetting )
-	{
-	case XPROFILE_GAMER_DIFFICULTY_HARD:
-		nResultSkill = 3;
-		break;
-	
-	case XPROFILE_GAMER_DIFFICULTY_EASY:
-	default:
-		nResultSkill = 1;
-		break;
-	}
-#endif
-
-	// If the mod has no difficulty setting, only easy is allowed
-	KeyValues *modinfo = new KeyValues("ModInfo");
-	if ( modinfo->LoadFromFile( g_pFileSystem, "gameinfo.txt" ) )
-	{
-		if ( stricmp(modinfo->GetString("nodifficulty", "0"), "1") == 0 )
-			nResultSkill = 1;
-	}
-	modinfo->deleteThis();
-
-	char szScratch[MAX_PATH];
-	Q_snprintf( szScratch, sizeof(szScratch), "skill %d", nResultSkill );
-	Cbuf_AddText( Cbuf_GetCurrentPlayer(), szScratch );
-
-	// 
-	// Movement control
-	//
-
-	int nMovementControl = !!upd.action_movementcontrol;
-
-	Q_snprintf( szScratch, sizeof(szScratch), "joy_movement_stick %d", nMovementControl );
-	Cbuf_AddText( Cbuf_GetCurrentPlayer(), szScratch );
-
-	Cbuf_AddText( Cbuf_GetCurrentPlayer(), "joyadvancedupdate" );
-
-	// 
-	// Y-Inversion
-	//
-
-	int nYinvert = !!upd.yaxis;
-	
-	Q_snprintf( szScratch, sizeof(szScratch), "joy_inverty %d", nYinvert );
-	Cbuf_AddText( Cbuf_GetCurrentPlayer(), szScratch );
-	
-	//
-	// Vibration control
-	//
-
-	int nVibration = !!upd.vibration;
-
-	Q_snprintf( szScratch, sizeof(szScratch), "cl_rumblescale %d", nVibration );
-	Cbuf_AddText( Cbuf_GetCurrentPlayer(), szScratch );
-
-	// Execute all commands we've queued up
-	Cbuf_Execute();
-#endif // _GAMECONSOLE
-
-	return true;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Read our configuration from the 360, filling in defaults on our first run
-//-----------------------------------------------------------------------------
-void Host_ReadConfiguration_Console( const int iController )
-{
-
-#ifdef _GAMECONSOLE
-
-	if ( iController < 0 )
-		return;
-
-	int iSlot = XBX_GetSlotByUserId( iController );
-
-	DevMsg( "Host_ReadConfiguration_Console maps ctrlr%d to slot%d\n", iController, iSlot );
-
-	if ( !g_pMatchFramework || !g_pMatchFramework->GetMatchTitle() )
-		return;
-
-	IPlayerLocal *pPlayer = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController );
-	if ( !pPlayer )
-		return;
-
-	TitleDataFieldsDescription_t const *fields = g_pMatchFramework->GetMatchTitle()->DescribeTitleDataStorage();
-	if ( !fields )
-		return;
-	
-#if defined( _X360 )
-
-	Host_ResetConfiguration( iController );
-
-	// dont read any config info if the load was not valid
-	if ( !pPlayer->IsTitleDataValid() )
-		return;
-
-	// if the trial block is fresh, reset the trial timer to clear out any previous signed in players time
-	if ( !pPlayer->IsTitleDataBlockValid( 2 ) )
-	{
-		SplitScreenConVarRef xbox_arcade_remaining_trial_time("xbox_arcade_remaining_trial_time");
-		xbox_arcade_remaining_trial_time.SetValue( iSlot, xbox_arcade_remaining_trial_time.GetDefault() );
-	}
-
-	if ( pPlayer->IsFreshPlayerProfile() )
-		return;
-
-#ifndef GAME_DLL
-
-	if ( pPlayer->IsTitleDataBlockValid( 0 ) && pPlayer->IsTitleDataBlockValid( 1 ) )
-	{
-		IGameEvent *event = g_GameEventManager.CreateEvent( "read_game_titledata" );
-		if ( event )
-		{
-			event->SetInt( "controllerId", iController );
-			g_GameEventManager.FireEventClientSide( event );
-		}
-	}
-
-#endif //GAME_DLL
-
-
-	// check version numbers
-
-	ConVarRef cl_titledataversionblock3 ( "cl_titledataversionblock3" );
-	TitleDataFieldsDescription_t const *versionField3 = TitleDataFieldsDescriptionFindByString( fields, "TITLEDATA.BLOCK3.VERSION" );
-
-#if !defined( _CERT )
-
-	// check to see if profile versions match; reset if not
-	ConVarRef cl_titledataversionblock1 ( "cl_titledataversionblock1" );
-	ConVarRef cl_titledataversionblock2 ( "cl_titledataversionblock2" );
-	TitleDataFieldsDescription_t const *versionField1 = TitleDataFieldsDescriptionFindByString( fields, "TITLEDATA.BLOCK1.VERSION" );
-	if ( !versionField1 || versionField1->m_eDataType != TitleDataFieldsDescription_t::DT_uint16)
-	{
-		Warning( "Host_ReadConfiguration_Console missing or incorrect type TITLEDATA.BLOCK1.VERSION\n" );
-		return;
-	}
-
-	TitleDataFieldsDescription_t const *versionField2 = TitleDataFieldsDescriptionFindByString( fields, "TITLEDATA.BLOCK2.VERSION" );
-	if ( !versionField2 || versionField2->m_eDataType != TitleDataFieldsDescription_t::DT_uint16)
-	{
-		Warning( "Host_ReadConfiguration_Console missing or incorrect type TITLEDATA.BLOCK2.VERSION\n" );
-		return;
-	}
-	
-	bool versionValid = true;
-
-	if ( g_pXboxSystem->IsArcadeTitleUnlocked() )
-	{
-		if ( ( pPlayer->IsTitleDataBlockValid( 0 ) && cl_titledataversionblock1.GetInt() != TitleDataFieldsDescriptionGetValue<uint16>( versionField1, pPlayer ) ) ||
-			 ( pPlayer->IsTitleDataBlockValid( 1 ) && cl_titledataversionblock2.GetInt() != TitleDataFieldsDescriptionGetValue<uint16>( versionField2, pPlayer ) ) ||
-			 ( pPlayer->IsTitleDataBlockValid( 2 ) && cl_titledataversionblock3.GetInt() != TitleDataFieldsDescriptionGetValue<uint16>( versionField3, pPlayer ) ) )
-		{
-			versionValid = false;
-		}
-	}
-	else
-	{
-		if ( pPlayer->IsTitleDataBlockValid( 2 ) && cl_titledataversionblock3.GetInt() != TitleDataFieldsDescriptionGetValue<uint16>( versionField3, pPlayer ) )
-		{
-			versionValid = false;
-		}
-	}
-
-	if ( !versionValid )
-	{
-		Warning( "ProfileVersion is out of date; your profile has been reset\n" );
-
-		// zero out title data buffer to remove any stale data since we are basically nuking this profile data
-		IPlayerLocal *pPlayer = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController );
-		if ( pPlayer )
-		{
-			pPlayer->ClearBufTitleData();
-		}
-
-		Host_ResetConfiguration( iController );
-		Host_WriteConfiguration( iController, "" );
-		GetGameUI()->ShowMessageDialog( "Your profile version was out of date; the profile has been reset.", "Profile Version Mismatch" );
-		return;
-	}
-
-#endif // !_CERT
-
-	if ( !versionField3 || versionField3->m_eDataType != TitleDataFieldsDescription_t::DT_uint16)
-	{
-		Warning( "Host_ReadConfiguration_Console missing or incorrect type TITLEDATA.BLOCK3.VERSION\n" );
-		return;
-	}
-	
-	if ( cl_titledataversionblock3.GetInt() != TitleDataFieldsDescriptionGetValue<uint16>( versionField3, pPlayer ) )
-	{
-		Warning( "Host_ReadConfiguration_Console wrong version number for TITLEDATA.BLOCK3.VERSION; expected %d, got %d\n", 
-				cl_titledataversionblock3.GetInt(), TitleDataFieldsDescriptionGetValue<uint16>( versionField3, pPlayer ) );
-		return;
-	}
-
-#else
-
-	// If not on 360, we read the game title data reguardless.
-	IGameEvent *event = g_GameEventManager.CreateEvent( "read_game_titledata" );
-	if ( event )
-	{
-		event->SetInt( "controllerId", iController );
-		g_GameEventManager.FireEventClientSide( event );
-	}
-
-#endif // _X360
-
-	// usr data
-	{
-		bool bVideoConfig = false;
-
-		char const *szUsrField = "";
-		if ( XBX_GetUserIsGuest( iSlot ) && !bVideoConfig )
-		{
-			IPlayerLocal *pPlayerPrimary = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( XBX_GetPrimaryUserId() );
-			if ( pPlayerPrimary )
-			{
-				if ( TitleDataFieldsDescription_t const *pOffset = TitleDataFieldsDescriptionFindByString( fields, TITLE_DATA_PREFIX "CFG.usrSS.version" ) )
-				{
-					pPlayer = pPlayerPrimary;
-					szUsrField = "SS";
-				}
-			}
-		}
-
-		bool bConfigVersionValid = true;
-
-		CUtlVector< ConVar * > arrCVars;
-		cv->WriteVariables( NULL, iSlot, !bVideoConfig, &arrCVars );
-		if ( bConfigVersionValid )
-		{
-			for ( int k = 0; k < arrCVars.Count(); ++ k )
-			{
-				ConVar *cvSave = arrCVars[k];
-				char const *cvSaveName = cvSave->GetBaseName();
-				CFmtStr sFieldLookup( TITLE_DATA_PREFIX "CFG.%s%s.%s", bVideoConfig ? "sys" : "usr", szUsrField, cvSaveName );
-				TitleDataFieldsDescription_t const *pField = TitleDataFieldsDescriptionFindByString( fields, sFieldLookup );
-				if ( !pField )
-				{
-					Warning( "Host_ReadConfiguration_Console (%s#%d) - cannot read cvar %s\n", bVideoConfig ? "video" : "ctrlr", iController, cvSaveName );
-					continue;
-				}
-				SyncCvarValueWithPlayerTitleData( pPlayer, cvSave, pField, CVARREADTD );
-
-				if ( !Q_stricmp( cvSaveName, "joy_cfg_preset" ) ) // special code to handle joystick config presets
-				{
-					Cbuf_AddText( Cbuf_GetCurrentPlayer(), CFmtStr( "cmd%d exec joy_preset_%d" PLATFORM_EXT ".cfg\n", iSlot + 1, cvSave->GetInt() ) );
-				}
-			}
-		}
-	}
-
-	// sys data
-	if ( !XBX_GetUserIsGuest( iSlot ) && ( XBX_GetPrimaryUserId() == iController ) )
-	{
-		bool bVideoConfig = true;
-		char const *szUsrField = "";
-
-		bool bConfigVersionValid = true;
-
-		CUtlVector< ConVar * > arrCVars;
-		cv->WriteVariables( NULL, iSlot, !bVideoConfig, &arrCVars );
-		if ( bConfigVersionValid )
-		{
-			for ( int k = 0; k < arrCVars.Count(); ++ k )
-			{
-				ConVar *cvSave = arrCVars[k];
-				char const *cvSaveName = cvSave->GetBaseName();
-				CFmtStr sFieldLookup( TITLE_DATA_PREFIX "CFG.%s%s.%s", bVideoConfig ? "sys" : "usr", szUsrField, cvSaveName );
-				TitleDataFieldsDescription_t const *pField = TitleDataFieldsDescriptionFindByString( fields, sFieldLookup );
-				if ( !pField )
-				{
-					Warning( "Host_ReadConfiguration_Console (%s#%d) - cannot read cvar %s\n", bVideoConfig ? "video" : "ctrlr", iController, cvSaveName );
-					continue;
-				}
-				SyncCvarValueWithPlayerTitleData( pPlayer, cvSave, pField, CVARREADTD );
-			}
-		}
-	}
-
-	// Update notifications position
-	Console_UpdateNotificationPosition();
-#endif // _GAMECONSOLE
-}
-
-//-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : false - 
 //-----------------------------------------------------------------------------
@@ -2008,12 +1318,6 @@ void Host_ReadConfiguration( const int iController, const bool readDefault )
 	}
 
 	// Handle the console case
-#ifdef _GAMECONSOLE
-	{
-		Host_ReadConfiguration_Console( iController );
-		return;
-	}
-#else
 	bool saveconfig = false;
 
 	ISteamRemoteStorage *pRemoteStorage = Steam3Client().SteamClient() ? (ISteamRemoteStorage *)Steam3Client().SteamClient()->GetISteamGenericInterface(
@@ -2082,7 +1386,6 @@ void Host_ReadConfiguration( const int iController, const bool readDefault )
 		Host_WriteConfiguration( iController, "config.cfg" );
 		host_initialized = saveinit;
 	}
-#endif
 }
 
 CON_COMMAND( host_writeconfig, "Store current settings to config.cfg (or specified .cfg file)." )
@@ -2162,20 +1465,6 @@ CON_COMMAND( host_reset_config, "reset config (for testing) with param as splits
 	}
 
 }
-
-#ifdef _GAMECONSOLE
-CON_COMMAND( host_writeconfig_video_ss, "Store current video settings to config.cfg (or specified .cfg file) with first param as controller index." )
-{
-	if ( args.ArgC() != 2 )
-	{
-		ConMsg( "Usage:  writeconfig <controller index>\n" );
-		return;
-	}
-
-	int controller = atoi( args[1] );
-	Host_WriteConfiguration_Console( controller, true );
-}
-#endif
 
 #endif
 
@@ -2792,39 +2081,6 @@ void CL_SendVoicePacket(bool bFinal)
 #endif
 }
 
-#if defined ( _GAMECONSOLE )
-void CL_ProcessGameConsoleVoiceData()
-{
-	if ( g_pMatchFramework && !(g_pMatchFramework->GetMatchTitle()->GetTitleSettingsFlags() & MATCHTITLE_VOICE_INGAME) )
-		return; // Title plays voice via lobby system
-
-#if defined( _PS3 ) && defined( CLIENT_DLL )
-	bool restrictedFromChat = engine->PS3_IsUserRestrictedFromChat( );
-	if ( restrictedFromChat )
-		return;
-#endif
-
-	if ( Audio_GetXVoice() == NULL )
-		return;
-
-	for ( int k = 0; k < XBX_GetNumGameUsers(); ++ k )
-	{
-		int iCtrlr = XBX_GetUserId( k );
-		
-		ACTIVE_SPLITSCREEN_PLAYER_GUARD( k );
-
-		if ( Audio_GetXVoice()->VoiceUpdateData( iCtrlr ) )
-		{
-			if ( GetLocalClient( k ).IsActive() )
-			{
-				Audio_GetXVoice()->VoiceSendData( iCtrlr, GetLocalClient( k ).m_NetChannel );
-			}
-		}
-	}
-}
-
-#endif
-
 void CL_ProcessVoiceData()
 {
 	VPROF_BUDGET( "CL_ProcessVoiceData", VPROF_BUDGETGROUP_OTHER_NETWORKING );
@@ -2834,10 +2090,6 @@ void CL_ProcessVoiceData()
 	{
 		CL_SendVoicePacket( false );
 	}
-#endif
-
-#if defined ( _GAMECONSOLE )
-	CL_ProcessGameConsoleVoiceData();
 #endif
 }
 #endif
@@ -5715,25 +4967,6 @@ void Host_Init( bool bDedicated )
 
 	Host_ReadConfiguration( -1, false );
 	TRACEINIT( S_Init(), S_Shutdown() );
-
-	// Audio system initializes after matchmaking, so need to explicitly
-	// set the voice interface extension
-	IEngineVoice *pIEngineVoice = NULL;
-#ifdef _GAMECONSOLE
-	pIEngineVoice = Audio_GetXVoice();
-#elif ( defined( _WIN32 ) || defined( OSX ) || defined( LINUX ) ) && !defined( NO_STEAM )
-	pIEngineVoice = Audio_GetEngineVoiceSteam();
-#else
-	pIEngineVoice = Audio_GetEngineVoiceStub();
-#endif
-
-	if ( !pIEngineVoice )
-	{
-		Warning( "Using IEngineVoice extension stub!\n" );
-		pIEngineVoice = Audio_GetEngineVoiceStub();
-	}
-	g_pMatchFramework->GetMatchExtensions()->RegisterExtensionInterface(
-		IENGINEVOICE_INTERFACE_VERSION, pIEngineVoice );
 #endif
 
 	// Execute valve.rc
@@ -6239,9 +5472,7 @@ bool Host_NewGame( char *mapName, char *mapGroupName, bool loadGame, bool bBackg
 	// init network mode
 	VPROF_SCOPE_BEGIN( "Host_NewGame_SpawnServer" );
 
-	NET_SetMultiplayer( sv.IsMultiplayer() );
-	if ( !sv.IsMultiplayer() )
-		NET_SetMultiplayer( ( g_pMatchFramework->GetMatchTitle()->GetTitleSettingsFlags() & MATCHTITLE_SETTING_MULTIPLAYER ) != 0 );
+	NET_SetMultiplayer( true );
 
 	NET_ListenSocket( sv.m_Socket, true );	// activated server TCP socket
 

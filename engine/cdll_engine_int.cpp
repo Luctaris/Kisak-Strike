@@ -1921,12 +1921,6 @@ void CEngineClient::StartXboxExitingProcess()
 	// save out the achievements
 	g_pAchievementMgr->SaveGlobalStateIfDirty();
 
-	// save out profile data
-	if ( g_pMatchFramework )
-	{
-		g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues( "OnProfilesWriteOpportunity", "reason", "deactivation" ) );
-	}
-
 	S_StopAllSounds( true );
 
 	// Shutdown QMS, need to go back to single threaded

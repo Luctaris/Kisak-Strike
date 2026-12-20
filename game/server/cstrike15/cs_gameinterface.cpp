@@ -100,7 +100,7 @@ bool Helper_FillServerReservationStateAndPlayers( CMsgGCCStrike15_v2_Matchmaking
 	if ( !engine->IsDedicatedServer() )
 		return false;
 
-	msgbody.set_server_version( ( ( INetSupport * ) g_pMatchFramework->GetMatchExtensions()->GetRegisteredExtensionInterface( INETSUPPORT_VERSION_STRING ) )->GetEngineBuildNumber() );
+	msgbody.set_server_version( g_pNetSupport->GetEngineBuildNumber() );
 	msgbody.set_map( STRING( gpGlobals->mapname ) );
 	static ConVarRef sv_steamdatagramtransport_port( "sv_steamdatagramtransport_port" );
 

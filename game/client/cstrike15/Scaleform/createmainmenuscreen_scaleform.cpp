@@ -519,22 +519,9 @@ void CCreateMainMenuScreenScaleform::LaunchTraining( SCALEFORM_CALLBACK_ARGS_DEC
 void CCreateMainMenuScreenScaleform::DoLaunchTraining( void )
 {
 	BasePanel()->SetSinglePlayer( true );
-	KeyValues *pSettings = KeyValues::FromString( "Settings", "System { network offline }Game { type training mode training mapgroupname mg_training1 }Options { action create }Contexts {}Properties {}" );
-	KeyValues::AutoDelete autodelete( pSettings );
 
-	BasePanel()->SetSinglePlayer( true );
-
-	g_pMatchFramework->CreateSession( pSettings );
-	IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession();
-	if ( pMatchSession )
-	{
-		pMatchSession->Command( KeyValues::AutoDeleteInline( new KeyValues( "Start" ) ) );
-	}
-	else
-	{
-		Warning( "CCreateMainMenuScreenScaleform: unable to create single player session.\n" );
-		BasePanel()->RestoreMainMenuScreen();
-	}
+	g_pGameTypes->SetGameTypeAndMode( "training", "training" );
+	engine->ClientCmd_Unrestricted( "mapgroup mg_training1\nmap training1\n" );
 }
 
 void CCreateMainMenuScreenScaleform::DeviceReset( void *pDevice, void *pPresentParameters, void *pHWnd )

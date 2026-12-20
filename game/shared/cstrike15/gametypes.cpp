@@ -7,7 +7,7 @@
 
 
 //
-// NOTE: This is horrible design to have this file included in multiple projects (client.dll, server.dll, matchmaking.dll)
+// NOTE: This is horrible design to have this file included in multiple projects (client.dll, server.dll, engine.dll)
 // which don't have same interfaces applicable to interact with the engine and don't have sufficient context here
 // hence these compile-time conditionals to use appropriate interfaces
 //
@@ -15,7 +15,8 @@
 #include "cbase.h"
 #endif
 
-#if defined( MATCHMAKING_DS_DLL )
+#if defined( ENGINE_DLL )
+#include "cdll_int.h"
 #include "eiface.h"
 #include "matchmaking/imatchframework.h"
 #endif
@@ -28,17 +29,17 @@
 #include "filesystem.h"
 #include "tier2/fileutils.h"
 
-#include "matchmaking/cstrike15/imatchext_cstrike15.h"
-
-#if defined ( MATCHMAKING_DLL )
-#include "../../../matchmaking/mm_extensions.h"
-#endif
-
-
 #include "fmtstr.h"
 
 // NOTE: This has to be the last file included!
 #include "tier0/memdbgon.h"
+
+#if defined( ENGINE_DLL )
+extern IVEngineServer *g_pVEngineServer;
+#if !defined( DEDICATED )
+extern IVEngineClient *engineClient;
+#endif
+#endif
 
 void DisplayGameModeConvars( void );
 
@@ -58,26 +59,22 @@ ConCommand sv_game_mode_convars( "sv_game_mode_convars", DisplayGameModeConvars,
 // HACKY: Ok, so this file is compiled into 3 different modules so we get three different
 // static game types objects... Unfortunately needs to do different things for servers and clients.
 // These helpers test if we're on a client and/or server... The exposed interface is always pointing
-// to the matchmaking dll instance so using its interfaces to tell where we are.
+// to the engine instance so using its interfaces to tell where we are.
 bool GameTypes_IsOnServer( void )
 {
-#if defined ( GAME_DLL )
+#if defined( GAME_DLL ) || defined( ENGINE_DLL )
 	return true;
-#endif
-#if defined ( MATCHMAKING_DLL )
-	return ( g_pMatchExtensions->GetIVEngineServer() != NULL );
-#endif
+#else
 	return false;
+#endif
 }
 bool GameTypes_IsOnClient( void )
 {
-#if defined ( CLIENT_DLL )
+#if defined( CLIENT_DLL ) || ( defined( ENGINE_DLL ) && !defined( DEDICATED ) )
 	return true;
-#endif
-#if defined ( MATCHMAKING_DLL )
-	return ( g_pMatchExtensions->GetIVEngineClient() != NULL );
-#endif
+#else
 	return false;
+#endif
 }
 
 static const int g_invalidInteger = -1;
@@ -1206,9 +1203,9 @@ GameTypes::MapGroup *GameTypes::GetMapGroup_Internal( const char *mapGroup )
 		 mapGroup[0] != '\0' )
 	{
 
-#if defined ( MATCHMAKING_DLL )
+#if defined( ENGINE_DLL ) && !defined( DEDICATED )
 		// On the client and connected to a server, check the networked server values
-		if ( g_pMatchExtensions->GetIVEngineClient() && g_pMatchExtensions->GetIVEngineClient()->IsConnected() )
+		if ( engineClient->IsConnected() )
 		{
 			if ( m_pServerMapGroup && V_stricmp( m_pServerMapGroup->m_Name, mapGroup ) == 0 )
 			{
@@ -1300,9 +1297,9 @@ GameTypes::Map *GameTypes::GetMap_Internal( const char *mapName )
 		*pExt = '\0';
 	}
 
-#if defined ( MATCHMAKING_DLL )
+#if defined( ENGINE_DLL ) && !defined( DEDICATED )
 	// On the client and connected to a server, check the networked server values
-	if ( m_pServerMap && g_pMatchExtensions->GetIVEngineClient() && g_pMatchExtensions->GetIVEngineClient()->IsConnected() )
+	if ( m_pServerMap && engineClient->IsConnected() )
 	{
 		if( !V_stricmp( m_pServerMap->m_Name, mapNameNoExt ) || !V_stricmp( m_pServerMap->m_Name, mapName ) )
 		{
@@ -1510,7 +1507,7 @@ void GameTypes::SetAndParseExtendedServerInfo( KeyValues *pExtendedServerInfo )
 			}
 		}
 
-#if defined( MATCHMAKING_DLL ) || defined( MATCHMAKING_DS_DLL )
+#if defined( ENGINE_DLL )
 		if ( g_pMatchFramework && g_pMatchFramework->GetEventsSubscription() )
 		{
 			//char fileBase[MAX_MAP_NAME];
@@ -1546,16 +1543,8 @@ void GameTypes::CheckShouldSetDefaultGameModeAndType( const char* szMapNameFull 
 	return;
 #elif defined( GAME_DLL )
 	mode = engine->GetLaunchOptions();
-#elif defined( MATCHMAKING_DLL )
-	if ( IVEngineServer *pIVEngineServer = ( IVEngineServer * ) g_pMatchFramework->GetMatchExtensions()->GetRegisteredExtensionInterface( INTERFACEVERSION_VENGINESERVER ) )
-	{
-		mode = pIVEngineServer->GetLaunchOptions();
-	}
-#elif defined( MATCHMAKING_DS_DLL )
-	if ( IVEngineServer *pIVEngineServer = ( IVEngineServer * ) g_pMatchFramework->GetMatchExtensions()->GetRegisteredExtensionInterface( INTERFACEVERSION_VENGINESERVER ) )
-	{
-		mode = pIVEngineServer->GetLaunchOptions();
-	}
+#elif defined( ENGINE_DLL )
+	mode = g_pVEngineServer->GetLaunchOptions();
 #endif
 
 	bool bCommandLineAlias = false;
@@ -1613,7 +1602,7 @@ void GameTypes::CheckShouldSetDefaultGameModeAndType( const char* szMapNameFull 
 	// once we have all of the data, if you just type "map mapname" in the console, it'll run with the map's default mode
 	SetRunMapWithDefaultGametype( false );
 
-#if defined( MATCHMAKING_DLL ) || defined( MATCHMAKING_DS_DLL )
+#if defined( ENGINE_DLL )
 	if ( g_pMatchFramework && g_pMatchFramework->GetEventsSubscription() )
 	{
 		g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues(
@@ -1729,7 +1718,7 @@ bool GameTypes::ApplyConvarsForCurrentMode( bool isMultiplayer )
 		{
 			CFmtStr sExecCmd( "exec \"%s\"\n", pKV_Convar->GetString() );
 			//
-			// NOTE: This is horrible design to have this file included in multiple projects (client.dll, server.dll, matchmaking.dll)
+			// NOTE: This is horrible design to have this file included in multiple projects (client.dll, server.dll, engine.dll)
 			// which don't have same interfaces applicable to interact with the engine and don't have sufficient context here
 			// hence these compile-time conditionals to use appropriate interfaces
 			// ---
@@ -1741,22 +1730,11 @@ bool GameTypes::ApplyConvarsForCurrentMode( bool isMultiplayer )
 #elif defined( GAME_DLL )
 			engine->ServerCommand( sExecCmd );
 			engine->ServerExecute();
-#elif defined( MATCHMAKING_DLL )
-			if ( IVEngineClient *pIVEngineClient = ( IVEngineClient * ) g_pMatchFramework->GetMatchExtensions()->GetRegisteredExtensionInterface( VENGINE_CLIENT_INTERFACE_VERSION ) )
-			{
-				pIVEngineClient->ExecuteClientCmd( sExecCmd );
-			}
-			else if ( IVEngineServer *pIVEngineServer = ( IVEngineServer * ) g_pMatchFramework->GetMatchExtensions()->GetRegisteredExtensionInterface( INTERFACEVERSION_VENGINESERVER ) )
-			{
-				pIVEngineServer->ServerCommand( sExecCmd );
-				pIVEngineServer->ServerExecute();
-			}
-#elif defined( MATCHMAKING_DS_DLL )
-			if ( IVEngineServer *pIVEngineServer = ( IVEngineServer * ) g_pMatchFramework->GetMatchExtensions()->GetRegisteredExtensionInterface( INTERFACEVERSION_VENGINESERVER ) )
-			{
-				pIVEngineServer->ServerCommand( sExecCmd );
-				pIVEngineServer->ServerExecute();
-			}
+#elif defined( ENGINE_DLL ) && !defined( DEDICATED )
+			engineClient->ExecuteClientCmd( sExecCmd );
+#elif defined( ENGINE_DLL )
+			g_pVEngineServer->ServerCommand( sExecCmd );
+			g_pVEngineServer->ServerExecute();
 #else
 #error "gametypes.cpp included in an unexpected project"
 #endif
@@ -2600,8 +2578,8 @@ int GameTypes::GetNoResetVoteThresholdForCurrentModeT( void )
 int GameTypes::GetCurrentServerNumSlots( void )
 {
 	// This is only valid if we are connected to a server and received the extended info blob
-#if defined ( MATCHMAKING_DLL )
-	Assert(  m_pExtendedServerInfo && g_pMatchExtensions->GetIVEngineClient() && g_pMatchExtensions->GetIVEngineClient()->IsConnected() );
+#if defined( ENGINE_DLL ) && !defined( DEDICATED )
+	Assert(  m_pExtendedServerInfo && engineClient->IsConnected() );
 #endif
 	Assert ( GameTypes_IsOnClient() );
 

@@ -10,7 +10,6 @@
 #pragma once
 #endif
 
-
 abstract_class IMatchEventsSink
 {
 public:
@@ -39,27 +38,15 @@ public:
 	params:
 		string "action"		- XUI action type: "opening", "closed"
 
-	"OnSysMuteListChanged"
-		Signalled when system mute list change occurs.
-	params:
-		void
-
 	"OnSysInputDevicesChanged"
 		Signalled when input device disconnection is detected.
 	params:
 		int "mask"			- bitmask of which slot's controller was disconnected [0-1]
 
-
-
 	"OnEngineLevelLoadingStarted"
 		Signalled when a level starts loading.
 	params:
 		string "name"		- level name
-
-	"OnEngineListenServerStarted"
-		Signalled when a listen server level loads enough to accept client connections.
-	params:
-		void
 
 	"OnEngineLevelLoadingTick"
 		Signalled periodically while a level is loading,
@@ -94,59 +81,15 @@ public:
 	params:
 		string "reason"		- reason description
 
-
-
-	"OnMatchPlayerMgrUpdate"
-		Signalled when a player manager update occurs.
-	params:
-		string "update" =	- update type
-							"searchstarted"		- search started
-							"searchfinished"	- search finished
-							"friend"			- friend details updated
-		uint64 "xuid"		- xuid of a player if applicable
-
-	"OnMatchPlayerMgrReset"
-		Signalled when the game needs to go into attract mode.
-	params:
-		string "reason"		- one of the following reasons:
-						"GuestSignedIn"			- guest user signed in
-						"GameUserSignedOut"		- user involved in game has signed out
-
-	"OnMatchServerMgrUpdate"
-		Signalled when a server manager update occurs.
-	params:
-		string "update" =	- update type
-							"searchstarted"		- search started
-							"searchfinished"	- search finished
-							"server"			- server details updated
-		uint64 "xuid"		- xuid of a server if applicable
-
-	"OnMatchSessionUpdate"
-		Signalled when a session changes.
-	params:
-		strings "state" =	- new state of the session
-							"ready"			- session is completely initialized and ready
-							"updated"		- session settings have been updated
-
-
-
-	"OnNetLanConnectionlessPacket"
-		Signalled when a lan network packet is received.
-	params:
-		string "from"		- netadr of sender as recorded by network layer
-		subkey				- packet message
-
-
-
 	"OnProfilesChanged"
 		Signalled when new number of game users are set for the game.
 	params:
 		int "numProfiles"	- number of game users set for the game
 
 	"OnProfileDataLoaded"
-		Signalled when a user profile title data is loaded.
+		Signalled when the Steam stats of the local user have been received.
 	params:
-		int "iController"	- index of controller whose title data is now loaded
+		int "iController"	- index of the controller, always 0
 
 	"OnProfileStorageAvailable"
 		Signalled when a user profile storage device is selected.
@@ -158,53 +101,6 @@ public:
 	params:
 		int "iController"	- index of controller whose profile was detected as unavailable
 
-	
-	
-	"OnPlayerUpdated"
-		Signalled when information about a player changes.
-	params:
-		uint64 "xuid"		- XUID of the player updated
-
-	"OnPlayerRemoved"
-		Signalled when a player is removed from the game.
-	params:
-		uint64 "xuid"		- XUID of the player removed
-
-	"OnPlayerMachinesConnected"
-		Signalled when new machines become part of the session, they will be last
-		in the list of connected machines.
-	params:
-		int "numMachines"	- number of new machines connected
-
-	"OnPlayerActivity"
-		Signalled when a player activity is detected.
-	params:
-		uint64 "xuid"		- XUID of the player
-		string "act"		- type of activity:
-							"voice"		- player is voice chatting
-
-
-
-	"OnMuteChanged"
-		Signalled when a mute list is updated.
-	params:
-		void
-
-	"OnInvite"
-		Signalled when game invite event occurs.
-	params:
-		int "user"			- controller index accepting the invite or causing invite error
-		string "sessioninfo" - session info of the invite host
-		string "action" =	- invite action
-							"accepted" - when an invite is accepted by user
-							"storage" - when a storage device needs to be validated
-							"error" - when an error occurs that prevents invite from being accepted
-							"join" - when destructive actions or storage devices are confirmed by user
-							"deny" - when invite is rejected by user
-		string "error"		- error description: "NotOnline", "NoMultiplayer", etc.
-		ptr int "confirmed"	- handler should set pointed int to 0 if confirmation is pending
-								and send a "join" action OnInvite event after destructive
-								actions are confirmed by user, storage devices are mounted, etc.
 */
 
 };
@@ -220,7 +116,6 @@ public:
 	virtual void RegisterEventData( KeyValues *pEventData ) = 0;
 	virtual KeyValues * GetEventData( char const *szEventDataKey ) = 0;
 };
-
 
 //
 // Renamer for the match events event-handler function
@@ -253,7 +148,6 @@ public:
 private:
 	PFnDerivedHandler_t m_pfnDerived;
 };
-
 
 #endif // IMATCHEVENTS_H
 

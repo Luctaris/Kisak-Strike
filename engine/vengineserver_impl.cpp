@@ -46,7 +46,6 @@
 #include "sv_steamauth.h"
 #include "LoadScreenUpdate.h"
 #include "paint.h"
-#include "matchmaking/imatchframework.h"
 #include "r_decal.h"
 #include "igame.h"
 #include "sv_packedentities.h"

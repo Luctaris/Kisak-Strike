@@ -18,15 +18,9 @@
 #include "saverestoretypes.h"
 
 #include "matchmaking/imatchframework.h"
-#include "matchmaking/mm_helpers.h"
-
-#if defined( PORTAL2 )
-#include "matchmaking/portal2/imatchext_portal2.h"
-#endif
 
 #if defined( CSTRIKE15 )
 #include "cs_gamerules.h"
-#include "matchmaking/cstrike15/imatchext_cstrike15.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -65,23 +59,6 @@ extern ConVar sv_gameinstructor_disable;
 
 
 ConVar gameinstructor_start_sound_cooldown( "gameinstructor_start_sound_cooldown", "4.0", FCVAR_NONE, "Number of seconds forced between similar lesson start sounds." );
-
-static void FixGameInstructorLessonNameForTitleData( char *chBuffer )
-{
-	for ( ; chBuffer && *chBuffer; ++ chBuffer )
-	{
-		char const ch = *chBuffer;
-		if ( ch >= 'a' && ch <= 'z' )
-			continue;
-		if ( ch >= 'A' && ch <= 'Z' )
-			continue;
-		if ( ch >= '0' && ch <= '9' )
-			continue;
-		if ( ch == '.' || ch == '_' )
-			continue;
-		*chBuffer = '_';
-	}
-}
 
 // Enable or Disable the game instructor based on the client setting
 void EnableDisableInstructor( void )
@@ -307,12 +284,6 @@ bool C_GameInstructor::Init( void )
 	ListenForGameEvent( "player_disconnect" );
 	ListenForGameEvent( "map_transition" );
 	ListenForGameEvent( "game_newmap" );
-
-#if defined( _X360 )
-	ListenForGameEvent( "reset_game_titledata" );
-	ListenForGameEvent( "read_game_titledata" );
-	ListenForGameEvent( "write_game_titledata" );
-#endif
 
 #ifdef TERROR
 	ListenForGameEvent( "player_bot_replace" );
@@ -690,21 +661,6 @@ void C_GameInstructor::FireGameEvent( IGameEvent *event )
 			SetLessonGroupEnabled( pszGroup, bEnabled );
 		}
 	}
-#if defined( _X360 )
-	else if ( Q_strcmp( name, "read_game_titledata" ) == 0 )
-	{
-		ReadSaveData();
-	}
-	else if ( Q_strcmp( name, "write_game_titledata" ) == 0 )
-	{
-		KeyValueSaver().MarkKeyValuesDirty( GAMEINSTRUCTOR_SAVE_FILE );
-		WriteSaveData();
-	}
-	else if ( Q_strcmp( name, "reset_game_titledata" ) == 0 )
-	{
-		ResetDisplaysAndSuccesses();
-	}
-#endif
 }
 
 void C_GameInstructor::DefineLesson( CBaseLesson *pLesson )
@@ -834,60 +790,9 @@ bool C_GameInstructor::ReadSaveData( void )
 	if ( m_nSplitScreenSlot < 0 || m_nSplitScreenSlot >= (int) XBX_GetNumGameUsers() )
 		return true;
 
-	IPlayerLocal *pPlayer = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( XBX_GetUserId( m_nSplitScreenSlot ) );
-	if ( !pPlayer )
-		return true;
-
-	TitleDataFieldsDescription_t const *fields = g_pMatchFramework->GetMatchTitle()->DescribeTitleDataStorage();
-
-#if defined( _X360 )
-	// check version number is valid to ensure there is good data before reading
-	ConVarRef cl_titledataversionblock3 ( "cl_titledataversionblock3" );
-	TitleDataFieldsDescription_t const *versionField = TitleDataFieldsDescriptionFindByString( fields, "TITLEDATA.BLOCK3.VERSION" );
-	if ( !versionField || versionField->m_eDataType != TitleDataFieldsDescription_t::DT_uint16 )
-	{
-		Warning( "C_GameInstructor::ReadSaveData TITLEDATA.BLOCK3.VERSION is expected to be defined as DT_uint16\n" );
-		return true;
-	}
-
-	int versionNumber = TitleDataFieldsDescriptionGetValue<uint16>( versionField, pPlayer );
-	if ( versionNumber != cl_titledataversionblock3.GetInt() )
-	{
-		Warning ( "C_GameInstructor::ReadSaveData wrong version # for TITLEDATA.BLOCK3.VERSION; expected %d, got %d\n", cl_titledataversionblock3.GetInt(), versionNumber );
-		return true;
-	}
-#endif
-
+	// Lesson counts were only ever stored in the title data of consoles, so
+	// there is nothing to read
 	m_bHasLoadedSaveData = true;
-
-	int nVersion = 0;
-
-	for ( int i = 0; i < m_Lessons.Count();++i )
-	{
-		CBaseLesson *pLesson = m_Lessons[i];
-		if ( !pLesson || ( pLesson->GetDisplayLimit() == 0 && pLesson->GetSuccessLimit() == 0 ) )
-			continue;
-
-		CFmtStr tdKey( "GI.lesson.%s", pLesson->GetName() );
-		FixGameInstructorLessonNameForTitleData( tdKey.Access() );
-		TitleDataFieldsDescription_t const *fdKey = TitleDataFieldsDescriptionFindByString( fields, tdKey );
-		if ( !fdKey )
-		{
-			Warning( "C_GameInstructor::ReadSaveData failed to read %s\n", tdKey.Access() );
-			continue;
-		}
-
-		TitleData3::GameInstructorData_t::LessonInfo_t li;
-		li.u8dummy = TitleDataFieldsDescriptionGetValue<uint8>( fdKey, pPlayer );
-		
-		pLesson->SetDisplayCount( li.display );
-		pLesson->SetSuccessCount( li.success );
-
-		if ( Q_strcmp( pLesson->GetName(), "version number" ) == 0 )
-		{
-			nVersion = pLesson->GetSuccessCount();
-		}
-	}
 
 	CBaseLesson *pLessonVersionNumber = GetLesson_Internal( "version number" );
 	if ( pLessonVersionNumber && !pLessonVersionNumber->IsLearned() )
@@ -917,36 +822,7 @@ bool C_GameInstructor::WriteSaveData( void )
 
 void C_GameInstructor::KeyValueBuilder( KeyValues *pKeyValues )
 {
-	if ( m_nSplitScreenSlot < 0 || m_nSplitScreenSlot >= (int) XBX_GetNumGameUsers() )
-		return;
-	
-	IPlayerLocal *pPlayer = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( XBX_GetUserId( m_nSplitScreenSlot ) );
-	if ( !pPlayer )
-		return;
-
-	TitleDataFieldsDescription_t const *fields = g_pMatchFramework->GetMatchTitle()->DescribeTitleDataStorage();
-
-	// Build key value data to save
-	for ( int i = 0; i < m_Lessons.Count();++i )
-	{
-		CBaseLesson *pLesson = m_Lessons[ i ];
-		TitleData3::GameInstructorData_t::LessonInfo_t li;
-		li.u8dummy = 0;
-		li.display = pLesson->GetDisplayCount() & 0xF;
-		li.success = pLesson->GetSuccessCount() & 0xF;
-
-		CFmtStr tdKey( "GI.lesson.%s", pLesson->GetName() );
-		FixGameInstructorLessonNameForTitleData( tdKey.Access() );
-		TitleDataFieldsDescription_t const *fdKey = TitleDataFieldsDescriptionFindByString( fields, tdKey );
-		if ( fdKey )
-		{
-			TitleDataFieldsDescriptionSetValue<uint8>( fdKey, pPlayer, li.u8dummy );
-		}
-		else
-		{
-			DevWarning( "C_GameInstructor::KeyValueBuilder did not save %s; is it missing from inc_gameinstructor_lessons.inc\n", tdKey.Access() );
-		}
-	}
+	// Lesson counts were only ever stored in the title data of consoles
 }
 
 void C_GameInstructor::RefreshDisplaysAndSuccesses( void )

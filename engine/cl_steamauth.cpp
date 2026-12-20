@@ -253,12 +253,6 @@ void CSteam3Client::OnGameServerChangeRequested( GameServerChangeRequested_t *pG
 		return;
 	}
 #endif
-#ifndef DEDICATED
-	if ( g_pMatchFramework )
-	{
-		g_pMatchFramework->CloseSession();	// Make sure we disconnect from our old server
-	}
-#endif
 	password.SetValue( pGameServerChangeRequested->m_rgchPassword );
 	Msg( "Connecting to %s\n", cl_hideserverip.GetInt()>0 ? "<hidden>" : pGameServerChangeRequested->m_rgchServer );
 	Cbuf_AddText( Cbuf_GetCurrentPlayer(), va( "connect %s\n", pGameServerChangeRequested->m_rgchServer ) );

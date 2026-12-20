@@ -256,13 +256,6 @@ int PS3_WindowProc_Proxy( xevent_t const &ev )
 	{
 		// Event has sysutil payload
 		PS3_sysutil_callback_forwarder( ev.sysutil_status, ev.sysutil_param );
-		if ( 0 && g_pMatchFramework )
-		{
-			KeyValues *kv = new KeyValues( "Ps3SysutilCallback" );
-			kv->SetUint64( "status", ev.sysutil_status );
-			kv->SetUint64( "param", ev.sysutil_param );
-			g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( kv );
-		}
 	}
 	return g_Game.WindowProc( NULL, ev.arg1, ev.arg3, ev.arg2 );
 }
@@ -614,17 +607,6 @@ static LONG WINAPI CallDefaultWindowProc( HWND hWnd, UINT uMsg, WPARAM wParam, L
 }
 #endif
 
-//-----------------------------------------------------------------------------
-// Purpose: The user has accepted an invitation to a game, we need to detect if 
-//			it's our game and restart properly if it is
-//-----------------------------------------------------------------------------
-void XBX_HandleInvite( DWORD nUserId )
-{
-#ifdef _X360
-	g_pMatchFramework->AcceptInvite( nUserId );
-#endif //_X360
-}
-
 #if defined( WIN32 ) && !defined( USE_SDL )
 //-----------------------------------------------------------------------------
 // Main windows procedure
@@ -863,10 +845,6 @@ int CGame::WindowProc( HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 		S_EnableMusic( lParam != 0 );
 		break;
 
-	case WM_LIVE_INVITE_ACCEPTED:
-		XBX_HandleInvite( LOWORD( lParam ) );
-		break;
-
 	case WM_SYS_SIGNINCHANGED:
 		{
 
@@ -1050,39 +1028,6 @@ int CGame::WindowProc( HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 			if ( !EngineVGui()->IsGameUIVisible() && sv.IsActive() && sv.IsSinglePlayerGame() )
 			{
 				Cbuf_AddText( Cbuf_GetCurrentPlayer(), "gameui_activate" );
-			}
-		}
-		{
-		MEM_ALLOC_CREDIT();
-		g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues(
-			"OnSysXUIEvent", "action", lParam ? "opening" : "closed" ) );
-
-		}
-		break;
-
-	case WM_FRIENDS_FRIEND_ADDED:		// Need to update mutelist for friends changes in case of Friends-Only privileges
-	case WM_FRIENDS_FRIEND_REMOVED:
-	case WM_SYS_MUTELISTCHANGED:
-		{
-			MEM_ALLOC_CREDIT();
-			g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues( "OnSysMuteListChanged" ) );
-		}
-		break;
-
-	case WM_SYS_PROFILESETTINGCHANGED:
-		{
-			MEM_ALLOC_CREDIT();
-			if ( KeyValues *kvNotify = new KeyValues( "OnSysProfileSettingsChanged" ) )
-			{
-				kvNotify->SetInt( "mask", lParam );
-				for ( int k = 0; k < XUSER_MAX_COUNT; ++ k )
-				{
-					if ( lParam & ( 1 << k ) )
-					{
-						kvNotify->SetInt( CFmtStr( "user%d", k ), 1 );
-					}
-				}
-				g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( kvNotify );
 			}
 		}
 		break;
@@ -2064,17 +2009,6 @@ void CGame::PlayVideoListAndWait( const char *szVideoFileList, bool bNeedHealthW
 #endif
 
 #ifdef _GAMECONSOLE
-	// Install movie player match framework
-	extern IMatchFramework *g_pMoviePlayer_MatchFramework;
-	bool bInstalledMoviePlayerMatchFramework = false;
-	if ( !g_pMatchFramework && IsGameConsole() )
-	{
-#ifdef _X360
-		XOnlineStartup();
-#endif
-		g_pMatchFramework = g_pMoviePlayer_MatchFramework;
-		bInstalledMoviePlayerMatchFramework = true;
-	}
 #ifdef _PS3
 	int iLibAudioInitCode = cellAudioInit();
 	CellAudioOutState caosDevice = {0};
@@ -2115,13 +2049,6 @@ void CGame::PlayVideoListAndWait( const char *szVideoFileList, bool bNeedHealthW
 		cellAudioQuit();
 	}
 #endif
-	if ( ( g_pMatchFramework == g_pMoviePlayer_MatchFramework ) && bInstalledMoviePlayerMatchFramework )
-	{
-#ifdef _X360
-		XOnlineCleanup();
-#endif
-		g_pMatchFramework = NULL;
-	}
 #endif
 
 #ifdef _X360

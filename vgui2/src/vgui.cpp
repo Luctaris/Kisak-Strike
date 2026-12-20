@@ -41,7 +41,6 @@
 #include "tier0/vprof.h"
 #include "tier0/icommandline.h"
 #include "vgui/ILocalize.h"
-#include "matchmaking/imatchframework.h"
 #include "tier2/tier2.h"
 
 #if defined( _X360 )
@@ -1123,31 +1122,11 @@ bool CVGui::Connect( CreateInterfaceFn factory )
 		return false;
 	}
 
-	// Match framework benefits from having localize interface extension
-	if ( g_pMatchFramework )
-	{
-		IMatchExtensions *pExtensions = g_pMatchFramework->GetMatchExtensions();
-		if ( pExtensions )
-		{
-			pExtensions->RegisterExtensionInterface( LOCALIZE_INTERFACE_VERSION, g_pVGuiLocalize );
-		}
-	}
-
 	return VGui_InternalLoadInterfaces( &factory, 1 );
 }
 
 void CVGui::Disconnect()
 {
-	// Match framework need to unregister interface extension
-	if ( g_pMatchFramework )
-	{
-		IMatchExtensions *pExtensions = g_pMatchFramework->GetMatchExtensions();
-		if ( pExtensions )
-		{
-			pExtensions->UnregisterExtensionInterface( LOCALIZE_INTERFACE_VERSION, g_pVGuiLocalize );
-		}
-	}
-
 	// FIXME: Blat out interface pointers
 	BaseClass::Disconnect();
 }

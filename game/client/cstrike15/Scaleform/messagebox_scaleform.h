@@ -159,27 +159,6 @@ protected:
 
 // hosts the matchmaking message box
 
-class CMatchmakingStatus : public IMatchEventsSink, public IMessageBoxEventCallback
-{
-public:
-	CMatchmakingStatus();
-	CMatchmakingStatus( char const *szCustomTitle, char const *szCustomText );
-	~CMatchmakingStatus();
-
-	void SetTimeToAutoCancel( double dblPlatFloatTime );
-
-protected:
-	virtual void OnEvent( KeyValues *pEvent );
-	
-	// IMessageBoxEventsCallback implementation
-	virtual bool OnMessageBoxEvent( MessageBoxFlags_t buttonPressed );
-
-	CMessageBoxScaleform *m_pMessageBoxInstance;
-	bool	m_bErrorEncountered;
-
-	double	m_dblTimeToAutoCancel;
-};
-
 // hosts the store message box
 
 class CStoreStatusScaleform : public IMessageBoxEventCallback

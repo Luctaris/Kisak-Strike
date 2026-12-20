@@ -123,20 +123,6 @@ bool CLoadingScreenScaleform::PreUnloadFlash( void )
 	return ScaleformFlashInterface::PreUnloadFlash();
 }
 
-#ifdef _PS3
-IMatchSession *g_pMatchSessionChatRestrictionsAck = NULL;
-IMatchSession *g_pMatchSessionChatRestrictionsPending = NULL;
-CON_COMMAND_F( confirm_chat_restrictions, "Confirm that we have chat restrictions", FCVAR_CLIENTCMD_CAN_EXECUTE | FCVAR_HIDDEN )
-{
-	IMatchSession *pSession = g_pMatchFramework->GetMatchSession();
-	if ( pSession == g_pMatchSessionChatRestrictionsPending )
-	{
-		g_pMatchSessionChatRestrictionsAck = g_pMatchSessionChatRestrictionsPending;
-		g_pMatchSessionChatRestrictionsPending = NULL;
-	}
-}
-#endif
-
 void CLoadingScreenScaleform::PostUnloadFlash( void )
 {
 	StopListeningForAllEvents();
@@ -146,32 +132,6 @@ void CLoadingScreenScaleform::PostUnloadFlash( void )
 	m_pInstance = NULL;
 	delete this;
 
-#ifdef _PS3
-	if( IsQuitting() )
-		return;
-
-	void ConfigurePSNPresenceStatusBasedOnCurrentSessionState( bool bCanUseSession = true );
-	ConfigurePSNPresenceStatusBasedOnCurrentSessionState();
-
-	IMatchSession *pSession = g_pMatchFramework->GetMatchSession();
-	if ( pSession && ( g_pMatchSessionChatRestrictionsAck != pSession ) &&
-		engine->IsConnected() &&
-		!V_stricmp( pSession->GetSessionSettings()->GetString( "system/network" ), "LIVE" ) &&
-		steamapicontext->SteamFriends()->GetUserRestrictions() )
-	{
-		g_pMatchSessionChatRestrictionsPending = pSession;
-		GameUI().CreateCommandMsgBoxInSlot(
-			CMB_SLOT_FULL_SCREEN, 
-			"#SFUI_GameUI_ChatRestrictionPS3_Title", 
-			"#SFUI_GameUI_ChatRestrictionPS3_Message", 
-			true, 
-			false, 
-			"confirm_chat_restrictions\n", 
-			NULL, 
-			NULL, 
-			NULL );
-	}
-#endif
 }
 
 void CLoadingScreenScaleform::LoadDialog( void )
@@ -205,11 +165,6 @@ void CLoadingScreenScaleform::ReadyForLoading( SCALEFORM_CALLBACK_ARGS_DECL )
 			engine->ClientCmd_Unrestricted( m_pendingCommand );
 		}
 		m_pendingCommand[0] = NULL;
-
-		char const *szMap = NULL;
-		if ( IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession() )
-			szMap = pMatchSession->GetSessionSettings()->GetString( "game/map", NULL );
-		SetLoadingScreenElementsData( szMap );
 	}
 	else if ( m_pPendingKeyValues )
 	{
@@ -220,21 +175,8 @@ void CLoadingScreenScaleform::ReadyForLoading( SCALEFORM_CALLBACK_ARGS_DECL )
 		m_serverInfoReady = true;
 		PopulateLevelInfo( mapName, gameType, gameMode );
 		
-		if ( !engine->IsTransitioningToLoad() )
-		{
-			g_pMatchFramework->ApplySettings( m_pPendingKeyValues );
-		}
-
 		m_pPendingKeyValues->deleteThis();
 		m_pPendingKeyValues = NULL;
-	}
-	else
-	{
-		// Session always has the data, no reason not to enjoy using it
-		char const *szMap = NULL;
-		if ( IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession() )
-			szMap = pMatchSession->GetSessionSettings()->GetString( "game/map", NULL );
-		SetLoadingScreenElementsData( szMap );
 	}
 }
 
@@ -373,14 +315,6 @@ void CLoadingScreenScaleform::SetLoadingScreenElementsData( const char* mapName 
 		int iGameMode = g_pGameTypes->GetCurrentGameMode();
 		char const *pGameType = g_pGameTypes->GetGameTypeFromInt( iGameType );
 		char const *pGameMode = g_pGameTypes->GetGameModeFromInt( iGameType, iGameMode );
-
-		IMatchSession *pIMatchSession = g_pMatchFramework->GetMatchSession();
-		if ( pIMatchSession )
-		{
-			// the session has the CORRECT state
-			pGameType = pIMatchSession->GetSessionSettings()->GetString( "game/type" );
-			pGameMode = pIMatchSession->GetSessionSettings()->GetString( "game/mode" );
-		}
 
 		PopulateLevelInfo( mapName, pGameType, pGameMode );
 
@@ -931,7 +865,6 @@ void CLoadingScreenScaleform::OnEvent( KeyValues *pEvent )
 					V_strcpy_safe( chCopyRequiredItem, szRequiredAttr );
 
 					engine->ExecuteClientCmd( "disconnect" );
-					g_pMatchFramework->CloseSession();
 
 					UnloadDialog();
 					CCreateMainMenuScreenScaleform::LoadDialog();
@@ -941,21 +874,6 @@ void CLoadingScreenScaleform::OnEvent( KeyValues *pEvent )
 					V_strcpy_safe( m_pendingAttributePurchaseActivate, szRequiredAttr );
 					m_nRequiredAttributeValueForPurchaseActivate = nRequiredAttrValue;
 				}
-			}
-		}
-	}
-	else if ( !V_stricmp( "OnMatchSessionUpdate", pszEvent ) )
-	{
-		IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession();
-		if ( pMatchSession && !Q_stricmp( pEvent->GetString( "state" ), "created" ) )
-		{
-			char const *szMapName = pMatchSession->GetSessionSettings()->GetString( "game/map", NULL );
-			if ( szMapName )
-			{
-				g_pGameTypes->SetLoadingScreenDataIsCorrect( true );
-				m_serverInfoReady = false;
-				SetLoadingScreenElementsData( szMapName );
-				//g_pGameTypes->SetLoadingScreenDataIsCorrect( false );
 			}
 		}
 	}
@@ -1119,16 +1037,6 @@ void CLoadingScreenScaleform::FinishLoading( void )
 	{
 		m_pInstance->ShowContinueButton();
 	}
-
-	bool bQueueMode = false;
-	if ( IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession() )
-		bQueueMode = !!*pMatchSession->GetSessionSettings()->GetString( "game/mmqueue" );
-
-	if ( bQueueMode )
-	{
-		CLocalPlayerFilter filter;
-		C_BaseEntity::EmitSound( filter, SOUND_FROM_WORLD, "UI.QueuedMatchStartLoading" );
-	}
 }
 
 void ReadyToJoinGameProceedToMotdAndTeamSelect()
@@ -1212,27 +1120,23 @@ void CLoadingScreenScaleform::FireGameEvent( IGameEvent *event )
 {
 	if ( !V_strcmp( event->GetName(), "ugc_file_download_finished" ) )
 	{
-		IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession();
-		if ( pMatchSession )
+		char const *szMapName = engine->GetLevelNameShort();
+		if ( szMapName && !StringIsEmpty( szMapName ) )
 		{
-			char const *szMapName = pMatchSession->GetSessionSettings()->GetString( "game/map", NULL );
-			if ( szMapName && !StringIsEmpty( szMapName ) )
-			{
-				UGCHandle_t hcontent = event->GetUint64( "hcontent", 0 );
-				char filebuf[MAX_PATH];
-				WorkshopManager().GetUGCFullPath( hcontent, filebuf, sizeof( filebuf ) );
+			UGCHandle_t hcontent = event->GetUint64( "hcontent", 0 );
+			char filebuf[MAX_PATH];
+			WorkshopManager().GetUGCFullPath( hcontent, filebuf, sizeof( filebuf ) );
 
-				// if it's a jpg
-				if ( !V_stricmp( "jpg", V_GetFileExtension( filebuf ) ) )
+			// if it's a jpg
+			if ( !V_stricmp( "jpg", V_GetFileExtension( filebuf ) ) )
+			{
+				V_FixSlashes( filebuf, '/' );
+				char szMapPath[MAX_PATH];
+				V_ExtractFilePath( szMapName, szMapPath, sizeof( szMapPath ) );
+				// rough check to make sure this is the jpg for this map... possible false positives but not likely
+				if ( V_stristr( filebuf, szMapPath ) )
 				{
-					V_FixSlashes( filebuf, '/' );
-					char szMapPath[MAX_PATH];
-					V_ExtractFilePath( szMapName, szMapPath, sizeof( szMapPath ) );
-					// rough check to make sure this is the jpg for this map... possible false positives but not likely
-					if ( V_stristr( filebuf, szMapPath ) )
-					{
-						SetLoadingScreenElementsData( szMapName );
-					}
+					SetLoadingScreenElementsData( szMapName );
 				}
 			}
 		}

@@ -32,13 +32,6 @@ public:
 	// returns true on success, false on failure
 	virtual bool AddTextCommand(const char *text)
 	{
-		// SERVERBROWSER HACK: -- it just stuffs commands into command buffer
-		// which is pretty horrible because it doesn't let game code to react
-		if ( text && StringHasPrefix( text, "connect " ) && g_pMatchFramework )
-		{
-			g_pMatchFramework->CloseSession();
-		}
-
 		engine->ClientCmd_Unrestricted((char *)text);
 		return true;
 	}

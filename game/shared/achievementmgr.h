@@ -22,12 +22,6 @@
 
 #define THINK_CLEAR		-1
 
-enum SyncAchievementValueDirection_t
-{
-	ACHIEVEMENT_WRITE_ACHIEVEMENT,
-	ACHIEVEMENT_READ_ACHIEVEMENT
-};
-
 typedef void* AsyncHandle_t;
 
 class CAchievementMgr : public CAutoGameSystemPerFrame, public CGameEventListener, public IMatchEventsSink
@@ -63,7 +57,6 @@ public:
 	void UserConnected( int nUserSlot );
 	void UserDisconnected( int nUserSlot );
 	bool IsUserConnected( int nUserSlot ) { return m_bUserSlotActive[nUserSlot]; }
-	void ReadAchievementsFromTitleData( int iController, int iSlot );
 	void SaveGlobalState();
 	void SaveGlobalStateIfDirty();
 	bool IsAchievementAllowedInGame( int iAchievementID );
@@ -114,7 +107,6 @@ public:
 	// [sbodenbender] brought over from orange box
 	void SetAchievementThink( CBaseAchievement *pAchievement, float flThinkTime );
 
-	bool SyncAchievementsToTitleData( int iController, SyncAchievementValueDirection_t eOp );
 
 	void SendWriteProfileEvent();
 	void SendResetProfileEvent();
@@ -164,7 +156,6 @@ private:
 	float m_flTimeLastUpload;			// last time we uploaded to Steam
 
 	bool m_bCheckSigninState;
-	bool m_bReadingFromTitleData;
 
 #ifdef _X360 
 	struct PendingAchievementInfo_t {

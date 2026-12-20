@@ -569,12 +569,6 @@ void CSteam3Server::OnLogonSuccess( SteamServersConnected_t *pLogonSuccess )
 	// OnLogonSuccess() gets called each time we logon, so if we get dropped this gets called
 	// again and we get need to retell the AM our details
 	SendUpdatedServerDetails();
-
-	if ( SteamGameServer() )
-	{
-		uint32 ip = SteamGameServer()->GetPublicIP();
-		sv.OnSteamServerLogonSuccess( ip );
-	}
 }
 
 

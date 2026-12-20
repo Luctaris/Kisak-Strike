@@ -798,60 +798,6 @@ void CUIGameData::ExecuteAsync( CAsyncJobContext *pAsync )
 // Gamestats reporting
 //
 
-static int GameStats_GetActionIndex( char const *szReportAction )
-{
-	char const * arrActions[] =
-	{
-		"", "newgame", "commentary",
-		"load", "loadlast",
-		"continuenew", "continueload",
-		"saveover", "savenew", "savedel",
-		"changelevel", "changelevelcomm"
-	};
-	for ( int k = 0; k < ARRAYSIZE( arrActions ); ++ k )
-	{
-		if ( !V_stricmp( arrActions[k], szReportAction ) )
-			return k + 1;
-	}
-	return 0;
-}
-
-static int GameStats_GetReportMapNameIndex( char const *szMapName )
-{
-	int nCounter = 1000; // resolve it as single player map
-#define CFG( spmap, ... ) ++ nCounter; if ( !V_stricmp( szMapName, #spmap ) ) return nCounter;
-#include "xlast_portal2/inc_sp_maps.inc"
-#undef CFG
-	nCounter = 0; // resolve it as coop map
-#define CFG( mpcoopmap, ... ) ++ nCounter; if ( !V_stricmp( szMapName, #mpcoopmap ) ) return nCounter;
-#include "xlast_portal2/inc_coop_maps.inc"
-#undef CFG
-	return 0;
-}
-
-void CUIGameData::GameStats_ReportAction( char const *szReportAction, char const *szMapName, uint64 uiFlags )
-{
-	KeyValues *kv = new KeyValues( "gamestat_action" );
-	KeyValues::AutoDelete autodelete_kv( kv );
-	kv->SetInt( "version", 1 );
-	kv->SetUint64( "xuid", g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( XBX_GetPrimaryUserId() )->GetXUID() );
-	kv->SetUint64( "*mac", 0ull ); // this will be filled out with console MAC-address
-	kv->SetInt( "game_action", GameStats_GetActionIndex( szReportAction ) );
-	kv->SetInt( "game_mapid", GameStats_GetReportMapNameIndex( szMapName ) );
-	kv->SetUint64( "game_flags", uiFlags );
-
-	IDatacenterCmdBatch *pBatch = g_pMatchFramework->GetMatchSystem()->GetDatacenter()->CreateCmdBatch();
-	pBatch->SetDestroyWhenFinished( true );
-	pBatch->SetRetryCmdTimeout( 30.0f );
-	pBatch->AddCommand( kv );
-}
-
-
-
-
-
-
-
 #endif
 
 

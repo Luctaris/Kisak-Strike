@@ -55,12 +55,6 @@ struct PostProcessEffectParams_t
 	float fFadeToBlackStrength;
 };
 
-enum SyncKeyBindingValueDirection_t
-{
-	KEYBINDING_WRITE_TO_TITLEDATA,
-	KEYBINDING_READ_FROM_TITLEDATA
-};
-
 class SpecCameraPosition_t
 {
 public:
@@ -130,10 +124,6 @@ public:
 		const PostProcessParameters_t& to ) const;
 	PostProcessEffect_t PostProcessEffectFromName( const char* pName ) const;
 	void			GetDefaultPostProcessingParams( C_CSPlayer* pPlayer, PostProcessEffectParams_t* pParams );
-
-	void			SyncCurrentKeyBindingsToDeviceTitleData( int iController, int eDevice, const SyncKeyBindingValueDirection_t eOp );
-
-	void			CheckTitleDataStorageConnected( void );
 
 #if !defined(NO_STEAM) && !defined (_PS3)
 	STEAM_CALLBACK_MANUAL( ClientModeCSNormal, OnScreenshotRequested, ScreenshotRequested_t, m_CallbackScreenshotRequested );

@@ -213,12 +213,8 @@ public:
 	virtual void OnOpenStatsDialog();
 	virtual void CloseMedalsStatsDialog();
 
-	// [jason] For displaying Leaderboards in Cstrike15
-	virtual void OnOpenLeaderboardsDialog();
 	virtual void OnOpenCallVoteDialog();
 	virtual void OnOpenMarketplace();
-	virtual void UpdateLeaderboardsDialog();
-	virtual void CloseLeaderboardsDialog();
 
 	virtual void OnOpenDisconnectConfirmationDialog();
 
@@ -234,7 +230,6 @@ public:
 	virtual void OnOpenCreateSingleplayerGameDialog( bool bMatchmakingFilter = false ) {}
 	virtual void OnOpenCreateMultiplayerGameDialog();
 	virtual void OnOpenCreateMultiplayerGameCommunity();
-	virtual void ShowMatchmakingStatus() {}
 
 	// returns true if message box is displayed successfully
 	virtual bool ShowLockInput( void ) { return false; }
@@ -249,7 +244,6 @@ public:
 	virtual void UpdateLobbyBrowser( void ) {} 
 	
 	// Determine if we have an active team lobby we are part of
-	virtual bool InTeamLobby( void );
 
 	// [jason]  Provides the "Press Start" screen interface (show, hide, and reset flags)
 	virtual void	OnOpenCreateStartScreen( void ); 
@@ -299,7 +293,6 @@ public:
 
 	virtual void	OnOpenUpsellDialog( void );
 
-	void			OnMakeGamePublic( void );
 
 	virtual void	ShowScaleformPauseMenu( bool bShow );
 	virtual bool	IsScaleformPauseMenuActive( void );

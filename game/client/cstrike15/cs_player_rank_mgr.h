@@ -20,7 +20,6 @@
 #include "cs_gamestats_shared.h"
 
 #if defined ( _GAMECONSOLE ) 
-#include "matchmaking/cstrike15/imatchext_cstrike15.h"
 #include "cs_client_gamestats.h"
 #endif
 

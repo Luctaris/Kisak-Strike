@@ -17,7 +17,6 @@
 #define AWARD_ID_NONE ""
 
 class CAchievementMgr;
-class IPlayerLocal;
 
 //
 // Base class for achievements
@@ -93,8 +92,6 @@ public:
 	void SetDisplayOrder( int iDisplayOrder ) { m_iDisplayOrder = iDisplayOrder; }
 	int GetDisplayOrder( ) { return m_iDisplayOrder; }
 
-	virtual void ReadProgress( IPlayerLocal *pPlayer ) {}
-	virtual bool WriteProgress( IPlayerLocal *pPlayer ) { return false; }
 
 	virtual void GetSettings( KeyValues* pNodeOut );				// serialize
 	virtual void ApplySettings( /* const */ KeyValues* pNodeIn );	// unserialize

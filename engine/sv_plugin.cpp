@@ -16,13 +16,11 @@
 #include "pr_edict.h"
 #include "networkstringtable.h"
 #include "networkstringtableserver.h"
-#include "matchmaking/imatchframework.h"
 
 // NOTE: This has to be the last file included!
 #include "tier0/memdbgon.h"
 
 
-extern IMatchFramework *g_pMatchFramework;
 extern CreateInterfaceFn g_AppSystemFactory;
 extern CSysModule *g_GameDLL;
 

@@ -33,25 +33,10 @@
 
 //-----------------------------------------------------------------------------
 
-class CKeyValuesDumpForStatusReport : public IKeyValuesDumpContextAsText
-{
-public:
-	CKeyValuesDumpForStatusReport( CUtlBuffer &buffer ) : m_buffer( buffer ) {}
-
-public:
-	virtual bool KvWriteText( char const *szText ) { m_buffer.Printf( "%s", szText ); return true; }
-
-protected:
-	CUtlBuffer &m_buffer;
-};
-
-//-----------------------------------------------------------------------------
-
 static char g_szCombinedStatusBuffer[10240] = {0};
 static char g_szMinidumpInfoBuffer[4094] = {0}; // 4094 because ETW marks are limited to this.
 static char g_szHostStatusBuffer[1024] = {0};
 static char g_szMemoryStatusBuffer[1024] = {0};
-static char g_szMatchmakingStatusBuffer[4094] = {0}; // 4094 because ETW marks are limited to this.
 static char* g_szAudioStatusBuffer; // Returned by audio code
 extern CGlobalVars g_ServerGlobalVariables;
 extern int  gHostSpawnCount;
@@ -151,34 +136,6 @@ static void Status_UpdateHostStatusBuffer()
 	s_pStatusBuffer = NULL;
 }
 
-static void Status_UpdateMatchmakingBuffer()
-{
-	// matchmaking status text
-	g_szMatchmakingStatusBuffer[0] = 0;
-	if ( g_pMatchFramework )
-	{
-		if ( IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession() )
-		{
-			CUtlBuffer matchmakingStatusBuffer( g_szMatchmakingStatusBuffer, sizeof(g_szMatchmakingStatusBuffer), CUtlBuffer::TEXT_BUFFER );
-			
-			matchmakingStatusBuffer.Printf( "match session %p\n", pMatchSession );
-
-			CKeyValuesDumpForStatusReport kvDumpContext( matchmakingStatusBuffer );
-
-			matchmakingStatusBuffer.Printf( "session system data:\n" );
-			pMatchSession->GetSessionSystemData()->Dump( &kvDumpContext );
-
-			matchmakingStatusBuffer.Printf( "session settings:\n" );
-			pMatchSession->GetSessionSettings()->Dump( &kvDumpContext );
-		}
-	}
-
-	if ( !g_szMatchmakingStatusBuffer[0] )
-	{
-		V_sprintf_safe( g_szMatchmakingStatusBuffer, "No matchmaking.\n" );
-	}
-}
-
 static void ConvertNewlinesToTabsinPlace( char *pBuffer )
 {
 	while( pBuffer && *pBuffer != 0 )
@@ -196,7 +153,6 @@ static void Status_UpdateBuffers( bool bForETW )
 	Status_UpdateMinidumpCommentBuffer();
 	Status_UpdateMemoryStatus( !bForETW );
 	Status_UpdateHostStatusBuffer();
-	Status_UpdateMatchmakingBuffer();
 
 #ifndef DEDICATED
 	extern char* Status_UpdateAudioBuffer();
@@ -212,7 +168,6 @@ static void Status_UpdateBuffers( bool bForETW )
 		ConvertNewlinesToTabsinPlace( g_szMinidumpInfoBuffer );
 		ConvertNewlinesToTabsinPlace( g_szMemoryStatusBuffer );
 		ConvertNewlinesToTabsinPlace( g_szHostStatusBuffer );
-		ConvertNewlinesToTabsinPlace( g_szMatchmakingStatusBuffer );
 		ConvertNewlinesToTabsinPlace( g_szAudioStatusBuffer );
 	}
 }
@@ -227,7 +182,6 @@ static void Status_UpdateCombinedBuffer()
 	combinedStatusBuffer.Printf( "\nGame Info:\n%s", g_szMinidumpInfoBuffer );
 	combinedStatusBuffer.Printf( "\nMemory Info:\n%s", g_szMemoryStatusBuffer );
 	combinedStatusBuffer.Printf( "\nHost Info:\n%s", g_szHostStatusBuffer );
-	combinedStatusBuffer.Printf( "\nMatchmaking Info:\n%s", g_szMatchmakingStatusBuffer );
 	combinedStatusBuffer.Printf( "\nAudio Info:\n%s", g_szAudioStatusBuffer );
 }
 
@@ -262,7 +216,6 @@ void Status_CheckSendETWMark()
 			ETWMark( g_szMinidumpInfoBuffer );
 			ETWMark( g_szMemoryStatusBuffer );
 			ETWMark( g_szHostStatusBuffer );
-			ETWMark( g_szMatchmakingStatusBuffer );
 			ETWMark( g_szAudioStatusBuffer );
 		}
 	}

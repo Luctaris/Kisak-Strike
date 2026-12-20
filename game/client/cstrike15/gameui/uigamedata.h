@@ -22,10 +22,6 @@
 #endif // !defined( NO_STEAM )
 
 #include "matchmaking/imatchframework.h"
-#include "matchmaking/imatchsystem.h"
-#include "matchmaking/iplayer.h"
-#include "matchmaking/iplayermanager.h"
-#include "matchmaking/iservermanager.h"
 
 #include "ixboxsystem.h"
 
@@ -33,8 +29,6 @@
 #include "tokenset.h"
 
 #include "engineinterface.h"
-
-#include "matchmaking/mm_helpers.h"
 
 namespace BaseModUI {
 
@@ -160,7 +154,6 @@ namespace BaseModUI {
 		void DisplayOkOnlyMsgBox( CBaseModFrame *pCallerFrame, const char *szTitle, const char *szMsg );
 		CBaseModFrame * GetParentWindowForSystemMessageBox();
 
-		const char *GetLocalPlayerName( int iController );
 
 		bool SelectStorageDevice( ISelectStorageDeviceClient *pSelectClient );
 		void OnDeviceAttached();
@@ -184,13 +177,6 @@ namespace BaseModUI {
 
 		vgui::IImage * GetAvatarImage( XUID playerID );
 		char const * GetPlayerName( XUID playerID, char const *szPlayerNameSpeculative );
-
-	#if !defined( NO_STEAM )
-
-		STEAM_CALLBACK( CUIGameData, Steam_OnUserStatsReceived, UserStatsReceived_t, m_CallbackUserStatsReceived );
-		STEAM_CALLBACK( CUIGameData, Steam_OnUserStatsStored, UserStatsStored_t, m_CallbackUserStatsStored );
-
-	#endif
 
 	#if !defined( _GAMECONSOLE ) && !defined( NO_STEAM )
 
@@ -265,7 +251,6 @@ uint64 GetDlcInstalledMask();
 bool GameModeHasDifficulty( char const *szGameMode );
 bool GameModeHasRoundLimit( char const *szGameMode );
 bool GameModeIsSingleChapter( char const *szGameMode );
-char const * GameModeGetDefaultDifficulty( char const *szGameMode );
 
 
 struct DifficultyItem

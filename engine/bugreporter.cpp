@@ -1779,18 +1779,6 @@ bool CBugUIPanel::AddFileToZip( char const *relative )
 	return false;
 }
 
-class CKeyValuesDumpForBugreport : public IKeyValuesDumpContextAsText
-{
-public:
-	CKeyValuesDumpForBugreport( CUtlBuffer &buffer ) : m_buffer( buffer ) {}
-
-public:
-	virtual bool KvWriteText( char const *szText ) { m_buffer.Printf( "%s", szText ); return true; }
-
-protected:
-	CUtlBuffer &m_buffer;
-};
-
 void CBugUIPanel::OnSubmit()
 {
 	if ( !m_bCanSubmit )
@@ -2035,28 +2023,6 @@ void CBugUIPanel::OnSubmit()
 			Q_memset( gamedlldata, 0, sizeof( gamedlldata ) );
 			serverGameClients->GetBugReportInfo( gamedlldata, sizeof( gamedlldata ) );
 			bufDescription.Printf( "%s", gamedlldata );
-		}
-
-		// Call into matchmaking.dll for matchmaking bug info
-		bufDescription.Printf( "matchmaking.dll info\n" );
-		if ( g_pMatchFramework )
-		{
-			if ( IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession() )
-			{
-				bufDescription.Printf( "match session %p\n", pMatchSession );
-
-				CKeyValuesDumpForBugreport kvDumpContext( bufDescription );
-
-				bufDescription.Printf( "session system data:\n" );
-				pMatchSession->GetSessionSystemData()->Dump( &kvDumpContext );
-
-				bufDescription.Printf( "session settings:\n" );
-				pMatchSession->GetSessionSettings()->Dump( &kvDumpContext );
-			}
-			else
-			{
-				bufDescription.Printf( "[ no match session ]\n" );
-			}
 		}
 	}
 

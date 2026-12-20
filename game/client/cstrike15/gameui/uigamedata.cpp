@@ -218,13 +218,6 @@ CON_COMMAND_F( x360_marketplace_offer, "Get a known offer from x360 marketplace"
 }
 #endif
 
-// Console command that's fired from the destructive action confirmation for joining a new session while already in a previous session.
-CON_COMMAND_F( confirm_join_new_session_exit_current, "Confirm that we wish to join a new session, destroying a previous session", FCVAR_CLIENTCMD_CAN_EXECUTE | FCVAR_HIDDEN )
-{
-	g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( 
-		new KeyValues( "OnInvite", "action", "join" ) );
-}
-
 //=============================================================================
 //
 //=============================================================================
@@ -234,24 +227,13 @@ bool CUIGameData::m_bModuleShutDown = false;
 //=============================================================================
 CUIGameData::CUIGameData() :
 
-#if !defined( NO_STEAM )
-	m_CallbackUserStatsStored( NULL, NULL ),
-	m_CallbackUserStatsReceived( NULL, NULL ),
-#endif
-
 #if !defined( _GAMECONSOLE ) && !defined( NO_STEAM )
-
 	m_CallbackPersonaStateChanged( NULL, NULL ),
-
 #endif
 
 	m_CGameUIPostInit( false )
 {
 	// It's very dangerous to use "this" in initializer lists.  Do it this way for safety and to kill some warnings.
-#if !defined( NO_STEAM )
-	m_CallbackUserStatsStored.Register(this, &CUIGameData::Steam_OnUserStatsStored);
-	m_CallbackUserStatsReceived.Register(this, &CUIGameData::Steam_OnUserStatsReceived);
-#endif
 #if !defined( _GAMECONSOLE ) && !defined( NO_STEAM )
 	m_CallbackPersonaStateChanged.Register(this, &CUIGameData::Steam_OnPersonaStateChanged);
 #endif
@@ -519,67 +501,18 @@ void CUIGameData::ExecuteOverlayCommand( char const *szCommand )
 //=============================================================================
 bool CUIGameData::SignedInToLive()
 {
-#ifdef _GAMECONSOLE
-
-	if ( XBX_GetNumGameUsers() <= 0 ||
-		 XBX_GetPrimaryUserIsGuest() )
-		 return false;
-
-	for ( DWORD k = 0; k < XBX_GetNumGameUsers(); ++ k )
-	{
-		int iController = XBX_GetUserId( k );
-		IPlayer *player = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController );
-		if ( !player )
-			return false;
-		if ( player->GetOnlineState() != IPlayer::STATE_ONLINE )
-			return false;
-	}
-#endif
 	
 	return true;
 }
 
 bool CUIGameData::AnyUserSignedInToLiveWithMultiplayerDisabled()
 {
-#ifdef _GAMECONSOLE
-	if ( XBX_GetNumGameUsers() <= 0 ||
-		XBX_GetPrimaryUserIsGuest() )
-		return false;
-
-	for ( DWORD k = 0; k < XBX_GetNumGameUsers(); ++ k )
-	{
-		int iController = XBX_GetUserId( k );
-		IPlayer *player = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController );
-		if ( player && player->GetOnlineState() == IPlayer::STATE_NO_MULTIPLAYER )
-			return true;
-	}
-#endif
 
 	return false;
 }
 
 bool CUIGameData::CheckAndDisplayErrorIfOffline( CBaseModFrame *pCallerFrame, char const *szMsg )
 {
-#ifdef _GAMECONSOLE
-	bool bOnlineFound = false;
-	if ( XBX_GetNumGameUsers() > 0 &&
-		!XBX_GetPrimaryUserIsGuest() )
-	{
-		for ( DWORD k = 0; k < XBX_GetNumGameUsers(); ++ k )
-		{
-			int iController = XBX_GetUserId( k );
-			IPlayer *player = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController );
-			if ( player && player->GetOnlineState() > IPlayer::STATE_OFFLINE )
-				return false;
-		}
-	}
-
-	if ( bOnlineFound )
-		return false;
-
-	DisplayOkOnlyMsgBox( pCallerFrame, "#SFUI_XboxLive", szMsg );
-	return true;
-#endif
 
 	return false;
 }
@@ -634,22 +567,6 @@ void CUIGameData::DisplayOkOnlyMsgBox( CBaseModFrame *pCallerFrame, const char *
 	// DWenger - Pulled out temporarily - data.bOkButtonEnabled = true;
 	// DWenger - Pulled out temporarily - confirmation->SetUsageData(data);
 }
-
-const char *CUIGameData::GetLocalPlayerName( int iController )
-{
-	static CGameUIConVarRef cl_names_debug( "cl_names_debug" );
-	if ( cl_names_debug.GetInt() )
-		return "WWWWWWWWWWWWWWW";
-
-	IPlayer *player = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController );
-	if ( !player )
-	{
-		return "";
-	}
-
-	return player->GetName();
-}
-
 
 //////////////////////////////////////////////////////////////////////////
 
@@ -1024,90 +941,6 @@ void CUIGameData::OnEvent( KeyValues *pEvent )
 
 		// DWenger - Pulled out temporarily - confirmation->SetUsageData( data );
 	}
-	else if ( !Q_stricmp( "OnInvite", szEvent ) )
-	{
-		// Check if the user just accepted invite
-		if ( !Q_stricmp( "accepted", pEvent->GetString( "action" ) ) )
-		{
-			// Check if we have an outstanding session
-			IMatchSession *pIMatchSession = g_pMatchFramework->GetMatchSession();
-			if ( !pIMatchSession )
-			{
-				// DWenger - Pulled out temporarily - Invite_Connecting();
-				return;
-			}
-
-			// User is accepting an invite and has an outstanding
-			// session, TCR requires confirmation of destructive actions
-			if ( int *pnConfirmed = ( int * ) pEvent->GetPtr( "confirmed" ) )
-			{
-				*pnConfirmed = 0;
-			}
-
-			// Show the prompt to confirm they wish to join a new session
-			GameUI().CreateCommandMsgBoxInSlot(
-				CMB_SLOT_FULL_SCREEN, 
-				"#SFUI_Confirm_JoinAnotherGameTitle", 
-				"#SFUI_Confirm_JoinAnotherGameText", 
-				true, 
-				true, 
-				"confirm_join_new_session_exit_current\n", 
-				NULL, 
-				NULL, 
-				NULL );
-		}
-		else if ( !Q_stricmp( "storage", pEvent->GetString( "action" ) ) )
-		{
-			// DWenger - Pulled out temporarily - if ( !Invite_IsStorageDeviceValid() )
-			// DWenger - Pulled out temporarily - {
-				// DWenger - Pulled out temporarily - if ( int *pnConfirmed = ( int * ) pEvent->GetPtr( "confirmed" ) )
-				// DWenger - Pulled out temporarily - {
-					// DWenger - Pulled out temporarily - *pnConfirmed = 0;	// make the invite accepting code wait
-				// DWenger - Pulled out temporarily - }
-			// DWenger - Pulled out temporarily - }
-		}
-		else if ( !Q_stricmp( "error", pEvent->GetString( "action" ) ) )
-		{
-			char const *szReason = pEvent->GetString( "error", "" );
-
-			if ( XBX_GetNumGameUsers() < 2 )
-			{
-				RemapText_t arrText[] = {
-					{ "", "#InviteError_Unknown", RemapText_t::MATCH_FULL },
-					{ "NotOnline", "#InviteError_NotOnline1", RemapText_t::MATCH_FULL },
-					{ "NoMultiplayer", "#InviteError_NoMultiplayer1", RemapText_t::MATCH_FULL },
-					{ "SameConsole", "#InviteError_SameConsole1", RemapText_t::MATCH_FULL },
-					{ NULL, NULL, RemapText_t::MATCH_FULL }
-				};
-
-				szReason = RemapText_t::RemapRawText( arrText, szReason );
-			}
-			else
-			{
-				RemapText_t arrText[] = {
-					{ "", "#InviteError_Unknown", RemapText_t::MATCH_FULL },
-					{ "NotOnline", "#InviteError_NotOnline2", RemapText_t::MATCH_FULL },
-					{ "NoMultiplayer", "#InviteError_NoMultiplayer2", RemapText_t::MATCH_FULL },
-					{ "SameConsole", "#InviteError_SameConsole2", RemapText_t::MATCH_FULL },
-					{ NULL, NULL, RemapText_t::MATCH_FULL }
-				};
-
-				szReason = RemapText_t::RemapRawText( arrText, szReason );
-			}
-
-			// Show the message box
-			// DWenger - Pulled out temporarily - GenericConfirmation* confirmation = static_cast<GenericConfirmation*>( CBaseModPanel::GetSingleton().OpenWindow( WT_GENERICCONFIRMATION,
-				// DWenger - Pulled out temporarily - GetParentWindowForSystemMessageBox(), false ) );
-
-			// DWenger - Pulled out temporarily - GenericConfirmation::Data_t data;
-
-			// DWenger - Pulled out temporarily - data.pWindowTitle = "#SFUI_XboxLive";
-			// DWenger - Pulled out temporarily - data.pMessageText = szReason;
-			// DWenger - Pulled out temporarily - data.bOkButtonEnabled = true;
-
-			// DWenger - Pulled out temporarily - confirmation->SetUsageData(data);
-		}
-	}
 	else if ( !Q_stricmp( "OnSysStorageDevicesChanged", szEvent ) )
 	{
 #if defined( _DEMO ) && defined( _GAMECONSOLE )
@@ -1227,52 +1060,6 @@ void CUIGameData::OnEvent( KeyValues *pEvent )
 			// DWenger - Pulled out temporarily - confirmation->SetUsageData(data);
 		// DWenger - Pulled out temporarily - }
 	}
-	else if ( !Q_stricmp( "OnMatchPlayerMgrReset", szEvent ) )
-	{
-		char const *szReason = pEvent->GetString( "reason", "" );
-		bool bShowDisconnectedMsgBox = true;
-		if ( !Q_stricmp( szReason, "GuestSignedIn" ) )
-		{
-			char const *szDestroyedSessionState = pEvent->GetString( "settings/game/state", "lobby" );
-			if ( !Q_stricmp( "lobby", szDestroyedSessionState ) )
-				bShowDisconnectedMsgBox = false;
-		}
-
-		engine->HideLoadingPlaque(); // This may not go away unless we force it to hide
-
-		// Go to the attract screen
-		// DWenger - Pulled out temporarily - CBaseModPanel::GetSingleton().CloseAllWindows( CBaseModPanel::CLOSE_POLICY_EVEN_MSGS );
-
-		// Show the message box
-		// DWenger - Pulled out temporarily - GenericConfirmation* confirmation = bShowDisconnectedMsgBox ? static_cast<GenericConfirmation*>( CBaseModPanel::GetSingleton().OpenWindow( WT_GENERICCONFIRMATION, NULL, false ) ) : NULL;
-		// DWenger - Pulled out temporarily - CAttractScreen::SetAttractMode( CAttractScreen::ATTRACT_GAMESTART );
-		// DWenger - Pulled out temporarily - CBaseModPanel::GetSingleton().OpenWindow( WT_ATTRACTSCREEN, NULL );
-
-		// DWenger - Pulled out temporarily - if ( confirmation )
-		// DWenger - Pulled out temporarily - {
-			// DWenger - Pulled out temporarily - GenericConfirmation::Data_t data;
-
-			// DWenger - Pulled out temporarily - data.pWindowTitle = "#SFUI_MsgBx_SignInChangeC";
-			// DWenger - Pulled out temporarily - data.pMessageText = "#SFUI_MsgBx_SignInChange";
-			// DWenger - Pulled out temporarily - data.bOkButtonEnabled = true;
-
-			// DWenger - Pulled out temporarily - if ( !Q_stricmp( szReason, "GuestSignedIn" ) )
-			// DWenger - Pulled out temporarily - {
-				// DWenger - Pulled out temporarily - data.pWindowTitle = "#SFUI_MsgBx_DisconnectedFromSession";	// "Disconnect"
-				// DWenger - Pulled out temporarily - data.pMessageText = "#SFUI_MsgBx_SignInChange";				// "Sign-in change has occured."
-			// DWenger - Pulled out temporarily - }
-
-			// DWenger - Pulled out temporarily - confirmation->SetUsageData(data);
-
-#ifdef _GAMECONSOLE
-			// When a confirmation shows up it prevents attract screen from opening, so reset user slots here:
-			// DWenger - Pulled out temporarily - XBX_ResetUserIdSlots();
-			// DWenger - Pulled out temporarily - XBX_SetPrimaryUserId( XBX_INVALID_USER_ID );
-			// DWenger - Pulled out temporarily - XBX_SetPrimaryUserIsGuest( 0 );	
-			// DWenger - Pulled out temporarily - XBX_SetNumGameUsers( 0 ); // users not selected yet
-#endif
-		// DWenger - Pulled out temporarily - }
-	}
 	else if ( !Q_stricmp( "OnEngineDisconnectReason", szEvent ) )
 	{
 		char const *szReason = pEvent->GetString( "reason", "" );
@@ -1324,187 +1111,9 @@ void CUIGameData::OnEvent( KeyValues *pEvent )
 	}
 	else if ( !Q_stricmp( "OnEngineEndGame", szEvent ) )
 	{
-		// If we are connected and there was no session object to handle the event
-		if ( !g_pMatchFramework->GetMatchSession() )
-		{
-			// Issue the disconnect command
-			engine->ExecuteClientCmd( "disconnect" );
-		}
+		// Issue the disconnect command
+		engine->ExecuteClientCmd( "disconnect" );
 	}
-	else if ( !Q_stricmp( "OnMatchSessionUpdate", szEvent ) )
-	{
-		if ( !Q_stricmp( "error", pEvent->GetString( "state", "" ) ) )
-		{
-			g_pMatchFramework->CloseSession();
-
-			char chErrorMsgBuffer[128] = {0};
-			char chErrorTitleBuffer[128] = {0};
-			char const *szError = pEvent->GetString( "error", "" );
-			char const *szErrorTitle = "#SFUI_MsgBx_DisconnectedFromSession";
-
-			RemapText_t arrText[] = {
-				{ "", "#SessionError_Unknown", RemapText_t::MATCH_FULL },
-				{ "n/a", "#SessionError_NotAvailable", RemapText_t::MATCH_FULL },
-				{ "create", "#SessionError_Create", RemapText_t::MATCH_FULL },
-				{ "createclient", "#SessionError_NotAvailable", RemapText_t::MATCH_FULL },
-				{ "connect", "#SessionError_Connect", RemapText_t::MATCH_FULL },
-				{ "full", "#SessionError_Full", RemapText_t::MATCH_FULL },
-				{ "lock", "#SessionError_Lock", RemapText_t::MATCH_FULL },
-				{ "kicked", "#SessionError_Kicked", RemapText_t::MATCH_FULL },
-				{ "migrate", "#SessionError_Migrate", RemapText_t::MATCH_FULL },
-				{ "nomap", "#SessionError_NoMap", RemapText_t::MATCH_FULL },
-				{ "SteamServersDisconnected", "#SessionError_SteamServersDisconnected", RemapText_t::MATCH_FULL },
-				{ NULL, NULL, RemapText_t::MATCH_FULL }
-			};
-
-			szError = RemapText_t::RemapRawText( arrText, szError );
-
-			if ( !Q_stricmp( "turequired", szError ) )
-			{
-				// Special case for TU required message
-				// If we have a localization string for the TU message then this means that the other box
-				// is running and older version of the TU
-				char const *szTuRequiredCode = pEvent->GetString( "turequired" );
-				CFmtStr strLocKey( "#SessionError_TU_Required_%s", szTuRequiredCode );
-				if ( g_pVGuiLocalize->Find( strLocKey ) )
-				{
-					Q_strncpy( chErrorMsgBuffer, strLocKey, sizeof( chErrorMsgBuffer ) );
-					szError = chErrorMsgBuffer;
-				}
-				else
-				{
-					szError = "#SessionError_TU_RequiredMessage";
-				}
-				szErrorTitle = "#SessionError_TU_RequiredTitle";
-			}
-
-			// Go to the main menu
-			// DWenger - Pulled out temporarily - CBaseModPanel::GetSingleton().CloseAllWindows( CBaseModPanel::CLOSE_POLICY_EVEN_MSGS );
-
-			// Show the message box
-			// DWenger - Pulled out temporarily - GenericConfirmation* confirmation = static_cast<GenericConfirmation*>( CBaseModPanel::GetSingleton().OpenWindow( WT_GENERICCONFIRMATION, NULL, false ) );
-			// DWenger - Pulled out temporarily - CBaseModPanel::GetSingleton().OpenWindow( WT_MAINMENU, NULL );
-
-			// DWenger - Pulled out temporarily - GenericConfirmation::Data_t data;
-
-			// DWenger - Pulled out temporarily - data.pWindowTitle = szErrorTitle;
-			// DWenger - Pulled out temporarily - data.pMessageText = szError;
-			// DWenger - Pulled out temporarily - data.bOkButtonEnabled = true;
-
-			if ( !Q_stricmp( "dlcrequired", szError ) )
-			{
-				// Special case for DLC required message
-				uint64 uiDlcRequiredMask = pEvent->GetUint64( "dlcrequired" );
-				int iDlcRequired = 0;
-
-				// Find the first DLC in the reported missing mask that is required
-				for ( int k = 1; k < sizeof( uiDlcRequiredMask ); ++ k )
-				{
-					if ( uiDlcRequiredMask & ( 1ull << k ) )
-					{
-						iDlcRequired = k;
-						break;
-					}
-				}
-
-				CFmtStr strLocKey( "#SessionError_DLC_RequiredTitle_%d", iDlcRequired );
-				if ( !g_pVGuiLocalize->Find( strLocKey ) )
-					iDlcRequired = 0;
-
-				// Try to figure out if this DLC is paid/free/unknown
-				KeyValues *kvDlcDetails = new KeyValues( "" );
-				KeyValues::AutoDelete autodelete_kvDlcDetails( kvDlcDetails );
-				if ( !kvDlcDetails->LoadFromFile( g_pFullFileSystem, "resource/UI/BaseModUI/dlcdetailsinfo.res", "MOD" ) )
-					kvDlcDetails = NULL;
-
-				// Determine the DLC offer ID
-				uint64 uiDlcOfferID = 0ull;
-				if ( 1 != sscanf( kvDlcDetails->GetString( CFmtStr( "dlc%d/offerid", iDlcRequired ) ), "0x%llx", &uiDlcOfferID ) )
-					uiDlcOfferID = 0ull;
-				
-				// Format the strings
-				bool bKicked = !Q_stricmp( pEvent->GetString( "action" ), "kicked" );
-				wchar_t const *wszLine1 = g_pVGuiLocalize->Find( CFmtStr( "#SessionError_DLC_Required%s_%d", bKicked ? "Kicked" : "Join", iDlcRequired ) );
-				wchar_t const *wszLine2 = g_pVGuiLocalize->Find( CFmtStr( "#SessionError_DLC_Required%s_%d", uiDlcOfferID ? "Offer" : "Message", iDlcRequired ) );
-				
-				int numBytesTwoLines = ( Q_wcslen( wszLine1 ) + Q_wcslen( wszLine2 ) + 4 ) * sizeof( wchar_t );
-				wchar_t *pwszTwoLines = ( wchar_t * ) stackalloc( numBytesTwoLines );
-				Q_snwprintf( pwszTwoLines, numBytesTwoLines, L"%s%s", wszLine1, wszLine2 );
-				// DWenger - Pulled out temporarily - data.pMessageTextW = pwszTwoLines;
-				// DWenger - Pulled out temporarily - data.pMessageText = NULL;
-
-				Q_snprintf( chErrorTitleBuffer, sizeof( chErrorTitleBuffer ), "#SessionError_DLC_RequiredTitle_%d", iDlcRequired );
-				// DWenger - Pulled out temporarily - data.pWindowTitle = chErrorTitleBuffer;
-
-				if ( uiDlcOfferID )
-				{
-					// DWenger - Pulled out temporarily - data.bCancelButtonEnabled = true;
-					// DWenger - Pulled out temporarily - data.pfnOkCallback = GoToMarketplaceForOffer;
-					
-					g_MarketplaceEntryPoint.uiOfferID = uiDlcOfferID;
-					g_MarketplaceEntryPoint.dwEntryPoint = kvDlcDetails->GetInt( CFmtStr( "dlc%d/type", iDlcRequired ) );
-				}
-			}
-			
-			// DWenger - Pulled out temporarily - confirmation->SetUsageData(data);
-		}
-	}
-#if ENGINE_CONNECT_VIA_MMS
-#else
-	else if ( !Q_strcmp( "OnEngineLevelLoadingSession", szEvent ) )
-	{
-		/* Removed for partner depot */
-        //lwss- this section is responsible for sending a connect request to the GC
-
-		// only handle the "CreateSession" reason
-        if( strcmp( pEvent->GetString("reason"), "CreateSession" ) )
-            return;
-
-        uint64 *uiReservationCookiePtr = (uint64*)pEvent->GetPtr("ptr");
-        if( uiReservationCookiePtr )
-        {
-            INetSupport *pINetSupport = ( INetSupport * )g_pMatchFramework->GetMatchExtensions()->GetRegisteredExtensionInterface( INETSUPPORT_VERSION_STRING );
-            if( pINetSupport )
-            {
-                CGameUIConVarRef cl_session("cl_session");
-                pINetSupport->UpdateClientReservation( *uiReservationCookiePtr, 0 );
-                // unfinished....
-            }
-        }
-        else
-        {
-            netadr_t netadr;
-            netadr.SetIP( 0 );
-            netadr.SetPort( 0 );
-            netadr.SetType( NA_IP );
-            netadr.SetFromString( pEvent->GetString("adr" ) );
-            GCSDK::CProtoBufMsg<CMsgGCCStrike15_v2_ClientRequestJoinServerData> joinServerData( k_EMsgGCCStrike15_v2_ClientRequestJoinServerData );
-            INetSupport *pINetSupport = ( INetSupport * )g_pMatchFramework->GetMatchExtensions()->GetRegisteredExtensionInterface( INETSUPPORT_VERSION_STRING );
-            if( pINetSupport )
-            {
-                int buildNum = pINetSupport->GetEngineBuildNumber();
-                if( buildNum )
-                {
-                    joinServerData.Body().set_version( buildNum );
-                }
-
-                joinServerData.Body().set_account_id( steamapicontext->SteamUser()->GetSteamID().GetAccountID() );
-                joinServerData.Body().set_serverid( pEvent->GetUint64("gsid") );
-                joinServerData.Body().set_server_ip( netadr.GetIPHostByteOrder() );
-                joinServerData.Body().set_server_port( netadr.GetPort() );
-
-                GCClientSystem()->BSendMessage( joinServerData );
-                //g_xuidFriendWatchSessionJoiningXUID = (one of the above data, unsure)
-                //g_chFriendWatchSessionJoiningXUIDAction = 99;
-
-                //TODO: This is where the game pulls up a Panel "JoiningInvite" with CMatchMakingStatus
-                //CMatchMakingStatus::SetTimeToAutoCancel( Plat_FloatTime + 15.0 );
-            }
-        }
-
-
-	}
-#endif
 }
 
 class ClientJob_EMsgGCCStrike15_v2_ClientRequestJoinFriendData : public GCSDK::CGCClientJob
@@ -1530,7 +1139,6 @@ public:
 			};
 			char const *szReason = RemapText_t::RemapRawText( arrText, msg.Body().errormsg().c_str() );
 
-			g_pMatchFramework->CloseSession();
 #if defined( INCLUDE_SCALEFORM )
             CMessageBoxScaleform::UnloadAllDialogs( true );
 #endif
@@ -1575,7 +1183,6 @@ public:
 			};
 			char const *szReason = RemapText_t::RemapRawText( arrText, msg.Body().errormsg().c_str() );
 
-			g_pMatchFramework->CloseSession();
 #if defined( INCLUDE_SCALEFORM )
             CMessageBoxScaleform::UnloadAllDialogs( true );
 #endif
@@ -1596,32 +1203,6 @@ GC_REG_CLIENT_JOB( ClientJob_EMsgGCCStrike15_v2_ClientRequestJoinServerData, k_E
 
 
 
-#if !defined( NO_STEAM )
-
-void CUIGameData::Steam_OnUserStatsStored( UserStatsStored_t *pParam )
-{
-
-#if defined( _PS3 )
-
-	GetPs3SaveSteamInfoProvider()->WriteSteamStats();
-
-#endif
-
-}
-
-void CUIGameData::Steam_OnUserStatsReceived( UserStatsReceived_t *pParam )
-{
-
-#if defined( _PS3 )
-
-	GetPs3SaveSteamInfoProvider()->WriteSteamStats();
-
-#endif
-
-}
-
-#endif
-
 //////////////////////////////////////////////////////////////////////////
 //
 //
@@ -1634,25 +1215,6 @@ void CUIGameData::Steam_OnUserStatsReceived( UserStatsReceived_t *pParam )
 bool GameModeHasDifficulty( char const *szGameMode )
 {
 	return !Q_stricmp( szGameMode, "coop" ) || !Q_stricmp( szGameMode, "realism" );
-}
-
-char const * GameModeGetDefaultDifficulty( char const *szGameMode )
-{
-	if ( !GameModeHasDifficulty( szGameMode ) )
-		return "normal";
-
-	ACTIVE_SPLITSCREEN_PLAYER_GUARD( GET_ACTIVE_SPLITSCREEN_SLOT() );
-	IPlayerLocal *pProfile = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( XBX_GetActiveUserId() );
-	if ( !pProfile )
-		return "normal";
-
-	UserProfileData const &upd = pProfile->GetPlayerProfileData();
-	switch ( upd.difficulty )
-	{
-	case 1: return "easy";
-	case 2: return "hard";
-	default: return "normal";
-	}
 }
 
 bool GameModeHasRoundLimit( char const *szGameMode )
@@ -1689,13 +1251,7 @@ const char *COM_GetModDirectory()
 
 uint64 GetDlcInstalledMask()
 {
-	static ConVarRef mm_dlcs_mask_fake( "mm_dlcs_mask_fake" );
-	char const *szFakeDlcsString = mm_dlcs_mask_fake.GetString();
-	if ( *szFakeDlcsString )
-		return atoi( szFakeDlcsString );
-
-	static ConVarRef mm_dlcs_mask_extras( "mm_dlcs_mask_extras" );
-	uint64 uiDLCmask = ( unsigned ) mm_dlcs_mask_extras.GetInt();
+	uint64 uiDLCmask = 0;
 
 	bool bSearchPath = false;
 	int numDLCs = g_pFullFileSystem->IsAnyDLCPresent( &bSearchPath );

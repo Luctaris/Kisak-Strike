@@ -27,7 +27,6 @@
 #include "motion_calibration_scaleform.h"
 #include "howtoplaydialog_scaleform.h"
 #include "medalstatsdialog_scaleform.h"
-#include "leaderboardsdialog_scaleform.h"
 #include "overwatchresolution_scaleform.h"
 #include "HUD/sfhudcallvotepanel.h"
 #include "upsell_scaleform.h"
@@ -87,7 +86,6 @@ static void FnSteamOverlayChangeCallback( IConVar *var, const char *pOldValue, f
 ConVar ui_steam_overlay_notification_position( "ui_steam_overlay_notification_position", "topleft", FCVAR_ARCHIVE, "Steam overlay notification position", FnSteamOverlayChangeCallback );
 
 float g_flReadyToCheckForPCBootInvite = 0;
-static ConVar connect_lobby( "connect_lobby", "", FCVAR_HIDDEN, "Sets the lobby ID to connect to on start." );
 
 
 #ifdef _PS3
@@ -163,29 +161,6 @@ CCStrike15BasePanel::~CCStrike15BasePanel()
 }
 
 #if defined( _X360 )
-void CCStrike15BasePanel::Xbox_PromptSwitchToGameVoiceChannel( void )
-{
-	// Clear this flag by default - only enable it if we actually raise the UI
-	m_bShowRequiredGameVoiceChannelUI = false;
-
-	// We must be in an Online game in order to proceed
-	bool bOnline = g_pMatchFramework && g_pMatchFramework->IsOnlineGame();
-
-	if ( bOnline && Xbox_IsPartyChatEnabled() )
-	{
-		if ( BaseModUI::CUIGameData::Get()->IsXUIOpen() )
-		{
-			// Wait for the XUI to go away before prompting for this
-			m_GameVoiceChannelRecheckTimer.Start( 1.f );
-		}
-		else
-		{
-			m_bShowRequiredGameVoiceChannelUI = true;
-			XShowRequiredGameVoiceChannelUI();	
-		}
-	}
-}
-
 bool CCStrike15BasePanel::Xbox_IsPartyChatEnabled( void )
 {
 	XPARTY_USER_LIST xpUserList;
@@ -479,8 +454,6 @@ void CCStrike15BasePanel::DismissAllMainMenuScreens( bool bHideMainMenuOnly )
 
 	CCreateMedalStatsDialogScaleform::UnloadDialog();
 
-	CCreateLeaderboardsDialogScaleform::UnloadDialog();
-
 	COptionsScaleform::UnloadDialog();
 
 	CUpsellScaleform::UnloadDialog();
@@ -500,12 +473,7 @@ void CCStrike15BasePanel::RestoreMainMenuScreen( void )
 	if ( m_bGameIsShuttingDown )
 		return;
 
-	// If we're part of a team lobby, returning to main menu should take us directly to the lobby screen
-	if ( InTeamLobby() )
-	{
-		OnOpenCreateLobbyScreen();
-	}
-	else if ( IsScaleformMainMenuEnabled() )
+	if ( IsScaleformMainMenuEnabled() )
 	{
 		CCreateMainMenuScreenScaleform::RestorePanel();
 	}
@@ -640,12 +608,6 @@ void CCStrike15BasePanel::CreateCommandMsgBoxInSlot( ECommandMsgBoxSlot slot, co
 	CCommandMsgBox::CreateAndShowInSlot( slot, pszTitle, pszMessage, showOk, showCancel, okCommand, cancelCommand, closedCommand, pszLegend );
 }
 
-
-void CCStrike15BasePanel::ShowMatchmakingStatus( void )
-{
-	// MatchmakingStatus will auto delete itself when the message box is dismissed/torn down.
-	new CMatchmakingStatus();
-}
 
 extern ConVar devCheatSkipInputLocking;
 
@@ -1033,9 +995,6 @@ bool CCStrike15BasePanel::OnMessageBoxEvent( MessageBoxFlags_t buttonPressed )
         // Clear the migrating status, so we can open main menu
         if ( IsX360() && m_bMigratingActive )
         {
-            // Close the multiplayer session to abort the server starting
-            g_pMatchFramework->CloseSession();
-
             m_bMigratingActive = false;
 
             m_OnClosedCommand = ON_CLOSED_RESTORE_MAIN_MENU;
@@ -1148,13 +1107,6 @@ void CCStrike15BasePanel::CloseMedalsStatsDialog( )
 #endif
 }
 
-void CCStrike15BasePanel::OnOpenLeaderboardsDialog( )
-{
-#if defined( INCLUDE_SCALEFORM )
-    CCreateLeaderboardsDialogScaleform::LoadDialog( );
-#endif
-}
-
 void CCStrike15BasePanel::OnOpenCallVoteDialog( )
 {
 #if defined( INCLUDE_SCALEFORM )
@@ -1169,20 +1121,6 @@ void CCStrike15BasePanel::OnOpenMarketplace( )
 	engine->ClientCmd( VarArgs("x360_marketplace_offer %d 0x1111111 dl", XSHOWMARKETPLACEDOWNLOADITEMS_ENTRYPOINT_PAIDITEMS ) );
 #endif  // _X360
 
-}
-
-void CCStrike15BasePanel::UpdateLeaderboardsDialog( )
-{
-#if defined( INCLUDE_SCALEFORM )
-    CCreateLeaderboardsDialogScaleform::UpdateDialog( );
-#endif
-}
-
-void CCStrike15BasePanel::CloseLeaderboardsDialog( )
-{
-#if defined( INCLUDE_SCALEFORM )
-    CCreateLeaderboardsDialogScaleform::UnloadDialog( );
-#endif
 }
 
 void CCStrike15BasePanel::OnOpenUpsellDialog( void )
@@ -1288,26 +1226,16 @@ void CCStrike15BasePanel::RunFrame( void )
     }
 #endif
 
-    static bool s_bConnectLobbyChecked = false;
-    if ( IsPC() && !s_bConnectLobbyChecked && g_flReadyToCheckForPCBootInvite && ( ( Plat_FloatTime() - g_flReadyToCheckForPCBootInvite ) > 2.5f ) )
+    static bool s_bLaunchCommandChecked = false;
+    if ( IsPC() && !s_bLaunchCommandChecked && g_flReadyToCheckForPCBootInvite && ( ( Plat_FloatTime() - g_flReadyToCheckForPCBootInvite ) > 2.5f ) )
     {
-        s_bConnectLobbyChecked = true;
+        s_bLaunchCommandChecked = true;
 
         // push initial rich presence string
         ( void ) clientdll->GetRichPresenceStatusString();
 
-        // if we were launched with "+connect_lobby <lobbyid>" on the command line, join that lobby immediately
-        uint64 nLobbyID = 0ull;
-        sscanf( CommandLine()->ParmValue( "+connect_lobby", "" ), "%llu", &nLobbyID );
-        if ( nLobbyID != 0 )
-        {
-            Msg( "Connecting to lobby: 0x%llX\n", nLobbyID );
-            KeyValues *kvEvent = new KeyValues( "OnSteamOverlayCall::LobbyJoin" );
-            kvEvent->SetUint64( "sessionid", nLobbyID );
-            g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( kvEvent );
-        }
-            // Check if we were launched with +connect command and connect to that server
-        else if ( char const *szConnectAdr = CommandLine()->ParmValue( "+connect" ) )
+        // Check if we were launched with +connect command and connect to that server
+        if ( char const *szConnectAdr = CommandLine()->ParmValue( "+connect" ) )
         {
             Msg( "Executing deferred connect command: %s\n", szConnectAdr );
             engine->ExecuteClientCmd( CFmtStr( "connect %s -%s\n", szConnectAdr, "ConnectStringOnCommandline" ) );
@@ -1748,10 +1676,6 @@ void CCStrike15BasePanel::UpdateLobbyBrowser( )
 {
 }
 
-void CCStrike15BasePanel::ShowMatchmakingStatus( void )
-{
-}
-
 void CCStrike15BasePanel::OnOpenPauseMenu( void )
 {
     ConMsg("OnOpenPauseMenu\n");
@@ -1854,23 +1778,11 @@ void CCStrike15BasePanel::CloseMedalsStatsDialog( )
 {
 }
 
-void CCStrike15BasePanel::OnOpenLeaderboardsDialog( )
-{
-}
-
 void CCStrike15BasePanel::OnOpenCallVoteDialog( )
 {
 }
 
 void CCStrike15BasePanel::OnOpenMarketplace( )
-{
-}
-
-void CCStrike15BasePanel::UpdateLeaderboardsDialog( )
-{
-}
-
-void CCStrike15BasePanel::CloseLeaderboardsDialog( )
 {
 }
 

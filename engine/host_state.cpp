@@ -476,12 +476,6 @@ void CHostState::State_LoadGame()
 	// run the server at the console
 	SetState( HS_RUN, true );
 
-	if ( g_pMatchFramework->GetMatchSession() )
-	{
-		g_pMatchFramework->CloseSession();
-		return;
-	}
-
 #if 0
 	if ( IsX360() )
 	{

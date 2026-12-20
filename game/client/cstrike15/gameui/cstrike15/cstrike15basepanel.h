@@ -93,7 +93,6 @@ public:
 	virtual void CreateCommandMsgBox( const char* pszTitle, const char* pszMessage, bool showOk = true, bool showCancel = false, const char* okCommand = NULL, const char* cancelCommand = NULL, const char* closedCommand = NULL, const char* pszLegend = NULL );
 	virtual void CreateCommandMsgBoxInSlot( ECommandMsgBoxSlot slot, const char* pszTitle, const char* pszMessage, bool showOk = true, bool showCancel = false, const char* okCommand = NULL, const char* cancelCommand = NULL, const char* closedCommand = NULL, const char* pszLegend = NULL );
 
-	virtual void ShowMatchmakingStatus( void );
 
 	// returns true if message box is displayed successfully
 	virtual bool ShowLockInput(  void );
@@ -129,11 +128,8 @@ public:
 	virtual void CloseMedalsStatsDialog();
 
 
-	virtual void OnOpenLeaderboardsDialog();
 	virtual void OnOpenCallVoteDialog();
 	virtual void OnOpenMarketplace();
-	virtual void UpdateLeaderboardsDialog();
-	virtual void CloseLeaderboardsDialog();
 	virtual void StartExitingProcess( void );
 
 	virtual void RunFrame( void );
@@ -182,7 +178,6 @@ protected:
 	virtual void UpdateMainMenuScreen();
 	virtual void UpdateLobbyBrowser( void );
 
-	virtual void ShowMatchmakingStatus( void );
 
 	virtual void OnOpenPauseMenu( void );
 	virtual void DismissPauseMenu( void );
@@ -208,11 +203,8 @@ protected:
 	virtual void CloseMedalsStatsDialog();
 
 
-	virtual void OnOpenLeaderboardsDialog();
 	virtual void OnOpenCallVoteDialog();
 	virtual void OnOpenMarketplace();
-	virtual void UpdateLeaderboardsDialog();
-	virtual void CloseLeaderboardsDialog();
 	virtual void StartExitingProcess( void );
 
 	virtual void RunFrame( void );

@@ -2,7 +2,7 @@
 # Main CMake File
 
 # List of targets from VPC
-#                        Dmserializers*         Matchmaking_DS_CSGO*   ServerBrowser*         tier3*
+#                        Dmserializers*                                ServerBrowser*         tier3*
 #                        Dmxloader*             materialsystem*        Server_CSGO*           Unitlib*
 # appframework*          engine*                mathlib*               shaderapiempty*        valve_avi*
 # bitmap*                engine_ds              mathlib_extended*      shaderlib*             vgui2*
@@ -13,9 +13,9 @@
 #                        launcher*              Raytrace*              stdshader_dx9*         vpklib*
 #                        launcher_main*                                studiorender*          vscript*
 #                        localize*                                                            vstdlib*
-# Client_CSGO*           matchmakingbase*       resourcefile*          tier0*                 vtf*
-# datacache*             matchmakingbase_ds*    responserules_runtime* tier1*
-# Dedicated*             Matchmaking_CSGO*      SceneFileCache*        tier2*
+# Client_CSGO*                                  resourcefile*          tier0*                 vtf*
+# datacache*                                    responserules_runtime* tier1*
+# Dedicated*                                    SceneFileCache*        tier2*
 
 cmake_minimum_required(VERSION 3.16)
 project(KisakStrike)
@@ -96,7 +96,6 @@ add_subdirectory(vscript)
 
 add_subdirectory(game/client) #CSGO Client
 add_subdirectory(game/server) #CSGO Server
-add_subdirectory(matchmaking) #Does all 4 matchmaking projects
 
 add_subdirectory(launcher)
 add_subdirectory(launcher_main) #The actual executable that just dlopen's launcher

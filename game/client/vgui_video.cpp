@@ -511,24 +511,8 @@ void VideoPanel::SetFadeOutTime( float flTime )
 #if defined( PORTAL2 )
 void VideoPanel::EnablePartnerUI( bool bEnablePartnerUI )
 {
+	// only allowed for lan/live coop games, which do not exist
 	m_bEnablePartnerUI = false;
-
-	if ( bEnablePartnerUI )
-	{
-		if ( GameRules() && GameRules()->IsMultiplayer() && ( XBX_GetNumGameUsers() == 1 ) )
-		{
-			IMatchSession *pSession = g_pMatchFramework->GetMatchSession();
-			if ( pSession ) 
-			{
-				const char *pNetworkString = pSession->GetSessionSettings()->GetString( "system/network" );	
-				if ( !V_stricmp( pNetworkString, "lan" ) || !V_stricmp( pNetworkString, "live" ) )
-				{
-					// only allowing the partner ui for lan/live coop games
-					m_bEnablePartnerUI = true;
-				}
-			}	
-		}	
-	}
 }
 #endif
 

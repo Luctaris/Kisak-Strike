@@ -10,7 +10,6 @@
 #include "audio_pch.h"
 #include "inetmessage.h"
 #include "netmessages.h"
-#include "engine/ienginevoice.h"
 
 class IAudioDevice;
 IAudioDevice *Audio_CreatePS3AudioDevice( bool bInitVoice );
@@ -18,7 +17,7 @@ IAudioDevice *Audio_CreatePS3AudioDevice( bool bInitVoice );
 #define PS3_SUPPORT_XVOICE
 #ifdef PS3_SUPPORT_XVOICE
 
-class CEngineVoicePs3 : public IEngineVoice
+class CEngineVoicePs3
 {
 public:
 	CEngineVoicePs3();

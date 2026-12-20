@@ -205,7 +205,6 @@ public:
 	virtual CClientFrame *GetDeltaFrame( int nTick );
 	virtual bool	SendSnapshot( CClientFrame *pFrame );
 	virtual bool	SendServerInfo( void );
-	virtual void	OnSteamServerLogonSuccess( uint32 externalIP );
 	virtual bool	SendSignonData( void );
 	virtual void	SpawnPlayer( void );
 	virtual void	ActivatePlayer( void );

@@ -282,7 +282,7 @@ void CTextWindow::ShowURL( const char *URL, bool bAllowUserToDisable )
 	}
 
 	fmtPattern.Clear();			fmtPattern.AppendFormat( "%s", "%serveraddr%" );
-	fmtReplacement.Clear();		fmtReplacement.AppendFormat( "%s", ( g_pMatchFramework && g_pMatchFramework->GetMatchSession() ) ? netadr_t( g_pMatchFramework->GetMatchSession()->GetSessionSettings()->GetString( "server/adronline" ) ).ToString() : "0.0.0.0:0" );
+	fmtReplacement.Clear();		fmtReplacement.AppendFormat( "%s", "0.0.0.0:0" );
 	while ( char *pszReplace = strstr( chUrlBufferAfterPatternReplacements, fmtPattern.Access() ) )
 	{
 		size_t numBytes = Q_strlen( pszReplace + fmtPattern.Length() );
@@ -293,7 +293,7 @@ void CTextWindow::ShowURL( const char *URL, bool bAllowUserToDisable )
 	}
 
 	fmtPattern.Clear();			fmtPattern.AppendFormat( "%s", "%serverip%" );
-	fmtReplacement.Clear();		fmtReplacement.AppendFormat( "%s", ( g_pMatchFramework && g_pMatchFramework->GetMatchSession() ) ? netadr_t( g_pMatchFramework->GetMatchSession()->GetSessionSettings()->GetString( "server/adronline" ) ).ToString( true ) : "0.0.0.0" );
+	fmtReplacement.Clear();		fmtReplacement.AppendFormat( "%s", "0.0.0.0" );
 	while ( char *pszReplace = strstr( chUrlBufferAfterPatternReplacements, fmtPattern.Access() ) )
 	{
 		size_t numBytes = Q_strlen( pszReplace + fmtPattern.Length() );
@@ -304,7 +304,7 @@ void CTextWindow::ShowURL( const char *URL, bool bAllowUserToDisable )
 	}
 
 	fmtPattern.Clear();			fmtPattern.AppendFormat( "%s", "%serverport%" );
-	fmtReplacement.Clear();		fmtReplacement.AppendFormat( "%u", ( g_pMatchFramework && g_pMatchFramework->GetMatchSession() ) ? netadr_t( g_pMatchFramework->GetMatchSession()->GetSessionSettings()->GetString( "server/adronline" ) ).GetPort() : 0 );
+	fmtReplacement.Clear();		fmtReplacement.AppendFormat( "%u", 0 );
 	while ( char *pszReplace = strstr( chUrlBufferAfterPatternReplacements, fmtPattern.Access() ) )
 	{
 		size_t numBytes = Q_strlen( pszReplace + fmtPattern.Length() );

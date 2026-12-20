@@ -414,19 +414,10 @@ void SplitScreenSignonWidget::OnEvent( KeyValues *pEvent )
 		{
 			if ( m_iSecondPlayerId != -1)
 			{
-				IPlayerLocal *pProfile = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( m_iSecondPlayerId );
-
 				uint state = XUserGetSigninState( m_iSecondPlayerId );
 				if ( state != eXUserSigninState_NotSignedIn )
 				{
-					if ( pProfile )
-					{
-						SetPlayer2Name( pProfile->GetName() );
-					}
-					else
-					{
-						SetPlayer2Name( "Player2" );
-					}
+					SetPlayer2Name( "Player2" );
 				}
 				else
 				{

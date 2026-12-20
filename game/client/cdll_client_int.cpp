@@ -1583,20 +1583,12 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 		return false;
 	if ( !g_pMatchFramework )
 		return false;
-//  if client.dll needs to register any matchmaking extensions do it here:
-// 	if ( IMatchExtensions *pIMatchExtensions = g_pMatchFramework->GetMatchExtensions() )
-// 		pIMatchExtensions->RegisterExtensionInterface(
-// 		INTERFACEVERSION_SERVERGAMEDLL, static_cast< IServerGameDLL * >( this ) );
 #endif
 
 #ifdef PORTAL2
 	if ( !g_pMatchFramework )
 		return false;
 	GameInstructor_Init();
-	//  if client.dll needs to register any matchmaking extensions do it here:
-	// 	if ( IMatchExtensions *pIMatchExtensions = g_pMatchFramework->GetMatchExtensions() )
-	// 		pIMatchExtensions->RegisterExtensionInterface(
-	// 		INTERFACEVERSION_SERVERGAMEDLL, static_cast< IServerGameDLL * >( this ) );
 #endif // PORTAL2
 
 #ifdef CSTRIKE15
@@ -1607,9 +1599,6 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 
 	if ( !g_pMatchFramework )
 		return false;
-	if ( IMatchExtensions *pIMatchExtensions = g_pMatchFramework->GetMatchExtensions() )
-		pIMatchExtensions->RegisterExtensionInterface(
-		CLIENT_DLL_INTERFACE_VERSION, static_cast< IBaseClientDLL * >( this ) );
 
 #if defined(_PS3)
 	// VJOBS is used to spawn jobs on SPUs

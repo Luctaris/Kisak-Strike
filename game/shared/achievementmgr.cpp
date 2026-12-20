@@ -35,8 +35,6 @@
 #include "tier3/tier3.h"
 #include "vgui/ILocalize.h"
 
-#include "matchmaking/mm_helpers.h"
-
 #ifdef _X360
 #include "xbox/xbox_win32stubs.h"
 #endif
@@ -99,29 +97,6 @@ static int AchievementOrderCompare( CBaseAchievement * const *ach1, CBaseAchieve
 	return (*ach1)->GetDisplayOrder() - (*ach2)->GetDisplayOrder();
 }
 
-#ifdef _X360
-static TitleAchievementsDescription_t const * FindTitleAchievementByName( TitleAchievementsDescription_t const *pMap, char const *szName )
-{
-	while ( pMap && pMap->m_szAchievementName )
-		if ( !Q_stricmp( pMap->m_szAchievementName, szName ) )
-			return pMap;
-		else
-			++ pMap;
-
-	return NULL;
-}
-static TitleAchievementsDescription_t const * FindTitleAchievementById( TitleAchievementsDescription_t const *pMap, int id )
-{
-	while ( pMap && pMap->m_szAchievementName )
-		if ( pMap->m_idAchievement == id )
-			return pMap;
-		else
-			++ pMap;
-
-	return NULL;
-}
-#endif
-
 //-----------------------------------------------------------------------------
 // Constructor
 //-----------------------------------------------------------------------------
@@ -148,7 +123,6 @@ CAchievementMgr::CAchievementMgr() : CAutoGameSystemPerFrame( "CAchievementMgr" 
 	m_flTimeLastUpload = 0;
 
 	m_bCheckSigninState = true;
-	m_bReadingFromTitleData = false;
 
 #ifdef _X360
 	// Mark that we're not waiting for an async call to finish
@@ -203,9 +177,6 @@ bool CAchievementMgr::Init()
 		ACTIVE_SPLITSCREEN_PLAYER_GUARD( hh );
 		m_UMCMsgAchievementEvent.Bind< CS_UM_AchievementEvent, CCSUsrMsg_AchievementEvent >( UtlMakeDelegate( MsgFunc_AchievementEvent ) );
 	}
-	ListenForGameEvent( "read_game_titledata" );
-	ListenForGameEvent( "write_game_titledata" );
-	ListenForGameEvent( "reset_game_titledata" ); 
 	ListenForGameEvent( "write_profile_data" );
 #endif // CLIENT_DLL
 
@@ -560,43 +531,6 @@ void CAchievementMgr::UserDisconnected( int nUserSlot )
 
 
 //-----------------------------------------------------------------------------
-// Read our achievement data from the title data.
-//-----------------------------------------------------------------------------
-void CAchievementMgr::ReadAchievementsFromTitleData( int iController, int iSlot )
-{
-	IPlayerLocal *pPlayer = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController );
-	if ( !pPlayer )
-		return;
-
-	m_bReadingFromTitleData = true;
-
-	// Set the incremental achievement progress and components
-	for ( int i=0; i<m_vecAchievement[iSlot].Count(); ++i )
-	{
-		CBaseAchievement *pAchievement = m_vecAchievement[iSlot][i];
-		if ( pAchievement )
-		{
-			pAchievement->ReadProgress( pPlayer );
-		}
-	}
-
-	for ( int i=0; i<m_vecAward[iSlot].Count(); ++i )
-	{
-		CBaseAchievement *pAward = m_vecAward[iSlot][i];
-		if ( pAward )
-		{
-			pAward->ReadProgress( pPlayer );
-		}
-	}
-
-	m_bReadingFromTitleData = false;
-
-	SaveGlobalStateIfDirty();
-}
-
-
-
-//-----------------------------------------------------------------------------
 // Purpose: downloads user data from Steam or XBox Live
 //-----------------------------------------------------------------------------
 void CAchievementMgr::UserConnected( int nUserSlot )
@@ -667,37 +601,6 @@ void CAchievementMgr::UserConnected( int nUserSlot )
 				nTotalX360AchsEnumerated, nTotalAchievements );
 		}
 
-#if !defined ( CSTRIKE15 )
-		// Give live a chance to mark achievements as unlocked, in case the achievement manager
-		// wasn't able to get that data (storage device missing, read failure, etc)
-		XACHIEVEMENT_DETAILS const *pXboxAchievements = ( XACHIEVEMENT_DETAILS const * ) vBuffer.Base();
-		TitleAchievementsDescription_t const *pTitleAchMap = g_pMatchFramework->GetMatchTitle()->DescribeTitleAchievements();
-		for ( DWORD i = 0; i < nTotalX360AchsEnumerated; ++i )
-		{
-			TitleAchievementsDescription_t const *pAchEntry = FindTitleAchievementById( pTitleAchMap, pXboxAchievements[i].dwId );
-			if ( !pAchEntry )
-			{
-				Warning( "X360 downloaded title achievement ID=%d is not in title achievement map, skipping!\n", pXboxAchievements[i].dwId );
-				continue;
-			}
-			
-			CBaseAchievement *pAchievement = GetAchievementByName( pAchEntry->m_szAchievementName, nUserSlot );
-			if ( !pAchievement )
-				continue;
-
-			// Give Live a chance to claim the achievement as unlocked
-			if ( AchievementEarned( pXboxAchievements[i].dwFlags ) )
-			{
-				pAchievement->SetAchieved( true );
-				pAchievement->CheckAssetAwards( nUserSlot );
-			}
-			else
-			{
-				pAchievement->SetAchieved( false );
-			}
-		}
-#endif
-
 #endif // X360
 	}
 #endif // CLIENT_DLL
@@ -745,52 +648,8 @@ void CAchievementMgr::UploadUserData( int nUserSlot )
 //-----------------------------------------------------------------------------
 void CAchievementMgr::SaveGlobalState( )
 {
-	int iController = 0;
-
-#ifdef _X360
-	for ( int j = 0; j < MAX_SPLITSCREEN_PLAYERS; ++ j )
-	{
-		if ( !IsUserConnected( j ) )
-			continue;
-		iController = XBX_GetUserId( j );
-#else
-	int j = STEAM_PLAYER_SLOT;
-	VPROF_BUDGET( "CAchievementMgr::SaveGlobalState", "Achievements" );
-	{
-#endif
-
-		IPlayerLocal *pPlayer = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController );
-		if ( !pPlayer )
-#ifdef _X360
-			continue;
-#else
-			return;
-#endif
-
-		for ( int i = 0; i < m_vecAchievement[j].Count(); ++i )
-		{
-			CBaseAchievement *pAchievement = m_vecAchievement[j][i];
-			if ( pAchievement )
-			{
-				pAchievement->WriteProgress( pPlayer );
-			}
-		}
-
-		for ( int i = 0; i < m_vecAward[j].Count(); ++i )
-		{
-			CBaseAchievement *pAward = m_vecAward[j][i];
-			if ( pAward )
-			{
-				pAward->WriteProgress( pPlayer );
-			}
-		}
-
-		if ( IsPC() || IsPS3() )
-		{
-			m_bDirty[iController] = false;
-		}
-	}
-
+	// Achievement progress is kept by Steam, there is nothing to write
+	m_bDirty[STEAM_PLAYER_SLOT] = false;
 }
 
 void CAchievementMgr::SendResetProfileEvent()
@@ -812,7 +671,7 @@ void CAchievementMgr::SendWriteProfileEvent()
 //-----------------------------------------------------------------------------
 void CAchievementMgr::SaveGlobalStateIfDirty( )
 {
-	if ( m_bDirty && !m_bReadingFromTitleData )
+	if ( m_bDirty )
 	{
 		SaveGlobalState( );
 	}
@@ -909,16 +768,6 @@ void CAchievementMgr::AwardAchievement( int iAchievementID, int nUserSlot )
 	Assert( pAchievement );
 	if ( !pAchievement )
 		return;
-
-#if defined ( _X360 ) && !defined ( CSTRIKE15 )
-	TitleAchievementsDescription_t const *pAchEntryMap = g_pMatchFramework->GetMatchTitle()->DescribeTitleAchievements();
-	TitleAchievementsDescription_t const *pAchEntry = FindTitleAchievementByName( pAchEntryMap, pAchievement->GetName() );
-	if ( !pAchEntry && !pAchievement->IsAssetAward() )
-	{
-		Warning( "X360 cannot award title achievement '%s' ID=%d because it is not in title achievement map, skipping!\n", pAchievement->GetName(), iAchievementID );
-		return;
-	}
-#endif
 
 	if ( !CheckAchievementsEnabled() )
 	{
@@ -1679,30 +1528,6 @@ void CAchievementMgr::FireGameEvent( IGameEvent *event )
 			pAchievement->OnPlayerStatsUpdate( nSplitScreenPlayer );
 		}
 	}
-	else if ( 0 == Q_strcmp( name, "read_game_titledata" ) )
-	{
-		SyncAchievementsToTitleData( event->GetInt( "controllerId" ), ACHIEVEMENT_READ_ACHIEVEMENT );
-#if defined ( _X360 )
-		IGameEvent * repostEvent = gameeventmanager->CreateEvent( "repost_xbox_achievements" );
-		if ( repostEvent )
-		{
-			int userSlot = XBX_GetSlotByUserId( event->GetInt( "controllerId" ) );
-			if ( userSlot != -1 )
-			{
-				repostEvent->SetInt( "splitscreenplayer", userSlot );
-				gameeventmanager->FireEventClientSide( repostEvent );
-			}
-		}
-#endif
-	}
-	else if ( 0 == Q_strcmp( name, "write_game_titledata" ) )
-	{
-		SyncAchievementsToTitleData( event->GetInt( "controllerId" ), ACHIEVEMENT_WRITE_ACHIEVEMENT );
-	}
-	else if ( 0 == Q_strcmp( name, "reset_game_titledata" ) )
-	{
-		ClearAchievements( XBX_GetSlotByUserId( event->GetInt( "controllerId" ) ) );
-	}
 	else if ( 0 == Q_strcmp( name, "write_profile_data" ) )
 	{
 		for ( int i=0; i<XUSER_MAX_COUNT; ++i )
@@ -1928,18 +1753,7 @@ void CAchievementMgr::OnEvent( KeyValues *pEvent )
 {
 	char const *szEvent = pEvent->GetName();
 
-	if ( FStrEq( szEvent, "OnProfileDataLoaded" ) )
-	{
-		// This event is sent when the title data blocks have been loaded.
-		int iController = pEvent->GetInt( "iController" );
-#ifdef _GAMECONSOLE
-		int nSlot = XBX_GetSlotByUserId( iController );
-#else
-		int nSlot = STEAM_PLAYER_SLOT;
-#endif
-		ReadAchievementsFromTitleData( iController, nSlot );
-	}
-	else if ( FStrEq( szEvent, "sv_cheats_changed" ) )
+	if ( FStrEq( szEvent, "sv_cheats_changed" ) )
 	{	// we got a local event that sv_cheats value changed!
 		if ( pEvent->GetInt( "value" ) )
 			m_bCheatsEverOn = true;
@@ -2023,109 +1837,6 @@ void CAchievementMgr::Steam_OnUserStatsStored( UserStatsStored_t *pUserStatsStor
 	}
 }
 #endif // !defined(NO_STEAM)
-
-bool CAchievementMgr::SyncAchievementsToTitleData( int iController, SyncAchievementValueDirection_t eOp )
-{
-#if defined (_X360)
-
-	// get the local player
-	IPlayerLocal *pPlayerLocal = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( iController );
-	if ( !pPlayerLocal )
-		return false;
-
-	TitleDataFieldsDescription_t const *pFields = g_pMatchFramework->GetMatchTitle()->DescribeTitleDataStorage();
-
-	
-	// check version number
-	TitleDataFieldsDescription_t const *versionField = TitleDataFieldsDescriptionFindByString( pFields, "TITLEDATA.BLOCK2.VERSION" );
-	if ( !versionField || versionField->m_eDataType != TitleDataFieldsDescription_t::DT_uint16 )
-	{
-		Warning( "TITLEDATA.BLOCK2.VERSION is expected to be defined as DT_uint16\n" );
-		return false;
-	}
-
-	ConVarRef cl_titledataversionblock2( "cl_titledataversionblock2" );
-	if ( eOp == ACHIEVEMENT_READ_ACHIEVEMENT )
-	{
-		int versionNumber = TitleDataFieldsDescriptionGetValue<uint16>( versionField, pPlayerLocal );
-		if ( versionNumber != cl_titledataversionblock2.GetInt() )
-		{
-			Warning( "SyncAchievementsToTitleData incorrect verion #; got %d, expected %d\n", versionNumber, cl_titledataversionblock2.GetInt() );
-			return false;
-		}
-	}
-	else
-	{
-		TitleDataFieldsDescriptionSetValue<uint16>( versionField, pPlayerLocal,cl_titledataversionblock2.GetInt() );
-	}
-
-	bool bIsAchieved;
-	uint8 iochar;
-	char achName[ 256 ];
-	uint32 ioint;
-
-	int userSlot = XBX_GetSlotByUserId( iController );
-
-	Assert(userSlot < MAX_SPLITSCREEN_PLAYERS);
-
-	FOR_EACH_MAP( m_mapAchievement[userSlot], i )
-	{
-		CBaseAchievement *pAchievement = m_mapAchievement[userSlot][i];
-		Q_snprintf( achName, 255, "MEDALS.AWARDED%.3d", i );
-		TitleDataFieldsDescription_t const *pFieldAwarded = TitleDataFieldsDescriptionFindByString( pFields, achName );
-		Q_snprintf( achName, 255, "MEDALS.MEDALINFO%.3d", i );
-		TitleDataFieldsDescription_t const *pFieldMedalInfo = TitleDataFieldsDescriptionFindByString( pFields, achName );
-
-		if ( !pFieldAwarded || !pFieldMedalInfo )
-		{
-			continue;
-		}
-
-		if ( eOp == ACHIEVEMENT_WRITE_ACHIEVEMENT )
-		{
-			bIsAchieved = pAchievement->IsAchieved();
-
-			iochar = 0;
-			ioint = pAchievement->GetCount();
-
-			if ( bIsAchieved )
-			{
-				iochar = 2;
-				ioint = pAchievement->GetUnlockTime();
-			}
-
-			TitleDataFieldsDescriptionSetValue<uint8>( pFieldAwarded, pPlayerLocal, iochar );
-			TitleDataFieldsDescriptionSetValue<uint32>( pFieldMedalInfo, pPlayerLocal, ioint );
-		}
-		else
-		{
-			bIsAchieved = static_cast< bool >( TitleDataFieldsDescriptionGetValue<uint8>( pFieldAwarded, pPlayerLocal ) != 0 );
-			ioint = TitleDataFieldsDescriptionGetValue<uint32>( pFieldMedalInfo, pPlayerLocal );
-			if ( bIsAchieved )
-			{
-				pAchievement->SetUnlockTime( ioint );
-				pAchievement->SetAchieved( true );
-			}
-			else
-			{
-				pAchievement->SetAchieved( false );
-				pAchievement->SetCount( ioint );
-			}
-		}
-	}
-
-	if ( eOp == ACHIEVEMENT_READ_ACHIEVEMENT )
-	{
-		IGameEvent * event = gameeventmanager->CreateEvent( "achievement_info_loaded" );
-		if ( event )
-		{
-			gameeventmanager->FireEventClientSide( event );
-		}
-	}
-
-#endif
-	return true;
-}
 
 void CAchievementMgr::ResetAchievement_Internal( CBaseAchievement *pAchievement )
 {

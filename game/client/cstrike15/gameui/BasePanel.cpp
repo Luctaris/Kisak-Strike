@@ -91,7 +91,6 @@ using namespace vgui;
 #endif
 
 #include "matchmaking/imatchframework.h"
-#include "matchmaking/mm_helpers.h"
 
 #include "tier1/utlstring.h"
 #include "steam/steam_api.h"
@@ -1586,12 +1585,6 @@ void CBaseModPanel::CompleteStartScreenSignIn( void )
 		ShowMainMenu( true );
 	}
 	
-#if defined( _GAMECONSOLE )
-	// OnProfilesChanged triggers g_pPlayerManager->OnGameUsersChanged() which creates local players in matchmaking; this is called from CMatchFramework::Connect on PC only
-	//  so we dont want to call  g_pPlayerManager->OnGameUsersChanged() twice on PC but needs to be called once on GAMECONSOLE so we BroadcastEvent here only if defined _GAMECONSOLE
-	g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues( "OnProfilesChanged", "numProfiles", (int) XBX_GetNumGameUsers() ) );
-#endif
-
 	UpdateRichPresenceInfo();
 }
 
@@ -1675,7 +1668,6 @@ void CBaseModPanel::RunFrame()
 	}
 
 	// Tick all screens that need to update synchronously
-	UpdateLeaderboardsDialog();
 	UpdateLobbyScreen();
 	UpdateLobbyBrowser();
 	UpdateMainMenuScreen();
@@ -1900,8 +1892,7 @@ void CBaseModPanel::UpdateRichPresenceInfo()
 				continue;
 			int iCtrlr = XBX_GetUserId( k );
 
-			// [jmh] When user is not in a level, they're either in main menu or in a team lobby
-			DWORD rpContext = InTeamLobby() ? CONTEXT_PRESENCE_LOBBY : CONTEXT_PRESENCE_MAINMENU;
+			DWORD rpContext = CONTEXT_PRESENCE_MAINMENU;
 
 			//DevMsg( "Set presence to %d for user %d\n", rpContext, iCtrlr );
 			if ( !xboxsystem->UserSetContext( iCtrlr, CreateContextStruct( X_CONTEXT_PRESENCE, rpContext ), true ) )
@@ -2417,10 +2408,6 @@ void CBaseModPanel::RunMenuCommand(const char *command)
 	{
 		OnOpenSettingsDialog();
 	}
-	else if ( !Q_stricmp( command, "MakeGamePublic" ) )
-	{
-		OnMakeGamePublic();
-	}
 	else if ( !Q_stricmp( command, "OpenBenchmarkDialog" ) )
 	{
 		OnOpenBenchmarkDialog();
@@ -2519,10 +2506,6 @@ void CBaseModPanel::RunMenuCommand(const char *command)
 			OnOpenCreateSingleplayerGameDialog( false );
 		}
 	}
-	else if ( !Q_stricmp( command, "OpenLeaderboardsDialog" ) )
-	{
-		OnOpenLeaderboardsDialog();
-	}
 	else if ( !Q_stricmp( command, "OpenCallVoteDialog" ) )
 	{
 		OnOpenCallVoteDialog();
@@ -2542,10 +2525,6 @@ void CBaseModPanel::RunMenuCommand(const char *command)
 	else if ( !V_stricmp( command, "RestoreMainMenu" ) )
 	{
 		RestoreMainMenuScreen();
-	}
-	else if ( !Q_stricmp( command, "CloseLeaderboardsDialog" ) )
-	{
-		CloseLeaderboardsDialog();
 	}
 	else if ( !Q_stricmp( command, "OpenFriendsDialog" ) )
 	{
@@ -2688,11 +2667,6 @@ void CBaseModPanel::RunMenuCommand(const char *command)
 		//if ( commentary.IsValid() && commentary.GetBool() )
 		//{
 		//	engine->ClientCmd_Unrestricted( "disconnect" );
-		//}
-		//else
-		//{
-			// Leave our current session, if we have one
-		//	g_pMatchFramework->CloseSession();
 		//}
 	}
 	else if ( !Q_stricmp( command, "ReleaseModalWindow" ) )
@@ -3020,16 +2994,6 @@ void CAsyncCtxOnDeviceAttached::ExecuteAsync()
 	m_ContainerOpenResult = engine->OnStorageDeviceAttached( GetController() );
 	if ( m_ContainerOpenResult != ERROR_SUCCESS )
 		return;
-
-	// Make the QOS system initialized for multiplayer games
-	if ( !ModInfo().IsSinglePlayerOnly() )
-	{
-#if defined( _GAMECONSOLE )
-#pragma message( __FILE__ "(" __LINE__AS_STRING ") : warning custom: This is just a best guess at the right replacement to get rotted code compiling" )
-		//( void ) matchmaking->GetQosWithLIVE();
-		g_pMatchFramework->GetMatchNetworkMsgController()->GetQOS();		
-#endif
-	}
 }
 
 void CAsyncCtxOnDeviceAttached::Completed()
@@ -3816,27 +3780,6 @@ void CBaseModPanel::OnOpenCreateMultiplayerGameCommunity()
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Determine if the local player is part of a team multiplayer lobby
-//-----------------------------------------------------------------------------
-bool CBaseModPanel::InTeamLobby( void )
-{
-	if ( g_pMatchFramework )
-	{
-		IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession();
-		if ( pMatchSession )
-		{
-			KeyValues *pSettings = pMatchSession->GetSessionSettings();
-			const char *pszNetflag = pSettings->GetString( "system/netflag", NULL );
-			if ( pszNetflag && !V_stricmp( pszNetflag, "teamlobby" ) )
-				return true;
-		}
-	}
-
-	return false;
-}
-
-
-//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 void CBaseModPanel::OnOpenMedalsDialog()
@@ -3863,14 +3806,6 @@ void CBaseModPanel::CloseMedalsStatsDialog()
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CBaseModPanel::OnOpenLeaderboardsDialog()
-{
-	// Do nothing, unless we're in Cstrike with Scaleform
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
 void CBaseModPanel::OnOpenCallVoteDialog()
 {
 	// Do nothing, unless we're in Cstrike with Scaleform
@@ -3880,22 +3815,6 @@ void CBaseModPanel::OnOpenCallVoteDialog()
 // Purpose: 
 //-----------------------------------------------------------------------------
 void CBaseModPanel::OnOpenMarketplace()
-{
-	// Do nothing, unless we're in Cstrike with Scaleform
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CBaseModPanel::UpdateLeaderboardsDialog()
-{
-	// Do nothing, unless we're in Cstrike with Scaleform
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CBaseModPanel::CloseLeaderboardsDialog()
 {
 	// Do nothing, unless we're in Cstrike with Scaleform
 }
@@ -4174,40 +4093,6 @@ bool CBaseModPanel::IsRocketPauseMenuActive( void )
 bool CBaseModPanel::IsRocketPauseMenuVisible( void )
 {
 	return false;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Change a private/friends match to a public one
-//-----------------------------------------------------------------------------
-void CBaseModPanel::OnMakeGamePublic( void )
-{
-	IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession();
-	if ( !pMatchSession ) 
-		return;
-
-	// Check if this is already a public game
-	KeyValues* kv = pMatchSession->GetSessionSettings();
-	if ( kv )
-	{
-		char const *szAccess = kv->GetString( "system/access", NULL );
-		if ( szAccess )
-		{
-			if ( !Q_stricmp( "public", szAccess ) )
-			{
-				return;
-			}
-		}
-	}
-
-	// Update it to be public now
-	pMatchSession->UpdateSessionSettings( KeyValues::AutoDeleteInline( KeyValues::FromString(
-				"update",
-				" update { "
-					" system { "
-						" access public "
-					" } "
-				" } "
-				) ) );
 }
 
 //-----------------------------------------------------------------------------

@@ -1020,12 +1020,6 @@ void *GameFactory( const char *pName, int *pReturnCode )
 	if (pRetVal)
 		return pRetVal;
 
-	// ask matchmaking
-	extern CreateInterfaceFn g_pfnMatchmakingFactory;
-	pRetVal = g_pfnMatchmakingFactory( pName, pReturnCode );
-	if (pRetVal)
-		return pRetVal;
-
 #ifndef DEDICATED
 	// now ask the client dll
 	if (ClientDLL_GetFactory())

@@ -3947,9 +3947,6 @@ void NET_Init( bool bIsDedicated )
 			Warning( "Xbox 360 Network: Security Bypassed.\n" );
 		}
 
-		// Prepare for the number of connections required by the title
-		g_pMatchFramework->GetMatchTitle()->PrepareNetStartupParams( &xnsp );
-
 		INT err = XNetStartup( &xnsp );
 		if ( err )
 		{
@@ -4045,9 +4042,6 @@ void NET_Init( bool bIsDedicated )
 
 			sys_net_initialize_parameter_t netParams;
 			memset( &netParams, 0, sizeof( netParams ) );
-
-			// Prepare for the number of connections required by the title
-			g_pMatchFramework->GetMatchTitle()->PrepareNetStartupParams( &netParams );
 
 			err = sys_net_initialize_network_ex( &netParams );
 			if ( err < 0 )
@@ -4162,7 +4156,7 @@ void NET_Init( bool bIsDedicated )
 
 	NET_InitParanoidMode();
 
-	NET_SetMultiplayer( !!( g_pMatchFramework->GetMatchTitle()->GetTitleSettingsFlags() & MATCHTITLE_SETTING_MULTIPLAYER ) );
+	NET_SetMultiplayer( true );
 
 	// Go ahead and create steam datagram client, and start measuring pings to data centers
     //lwss - ifdef the SDR stuff out, it is out of scope for kisak-strike as of now

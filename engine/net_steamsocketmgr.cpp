@@ -435,12 +435,6 @@ void On_NET_ProcessSocket_End( int hUDP, int sock )
 #include "tier1/tokenset.h"
 #include "utlmap.h"
 
-// matchmaking
-#include "matchmaking/imatchframework.h"
-#include "matchmaking/iplayer.h"
-#include "matchmaking/imatchtitle.h"
-#include "matchmaking/mm_helpers.h"
-
 // for INetSupport defines
 #include "engine/inetsupport.h"
 
@@ -807,27 +801,11 @@ CSteamSocket *CSteamSocketMgr::FindSocketForUser( ESocketIndex_t eSocketType, co
 
 void CSteamSocketMgr::OnP2PSessionRequest( P2PSessionRequest_t *pParam )
 {
-
-#ifndef DEDICATED
-
-	// on listen servers, don't accept connections from others if they aren't in our matchmaking session
-	if ( !g_pMatchFramework || !g_pMatchFramework->GetMatchSession() )
-		return;
-
-	if ( GetBaseLocalClient().IsConnected() && !sv.IsActive() )
-		return;
-	
-	if ( !SessionMembersFindPlayer( g_pMatchFramework->GetMatchSession()->GetSessionSettings(), pParam->m_steamIDRemote.ConvertToUint64() ) )
-		return;
-
-#endif
-
-	// accept all connections
-	Steam3Client().SteamNetworking()->AcceptP2PSessionWithUser( pParam->m_steamIDRemote );
-
+	// Only members of the same match session were allowed to connect over P2P.
+	// There are no match sessions, so refuse everyone by not accepting the request.
 	if ( net_steamcnx_debug.GetBool() )
 	{
-		ConColorMsg( STEAM_CNX_COLOR, "Accepted P2P connection with %llx\n", pParam->m_steamIDRemote.ConvertToUint64() );
+		ConColorMsg( STEAM_CNX_COLOR, "Refused P2P connection with %llx\n", pParam->m_steamIDRemote.ConvertToUint64() );
 	}
 }
 
@@ -936,82 +914,10 @@ int CSteamSocketMgr::recvfrom( int s, char * buf, int len, int flags, ns_address
 			return iret;
 		}
 	}
-	
 
-	if ( !IsValid() )
-		return 0;
-
-	// need to get data by socket type
-	ESocketIndex_t eSocketType = NS_INVALID;
-	if ( !GetTypeForSocket( s, &eSocketType ) )
-		return 0;
-
-	//
-	// IPC-Steam performance optimization: don't do any IPC to P2P sockets API calls
-	// if the session settings indicate that there can be no P2P communication
-	//
-	switch ( eSocketType )
-	{
-	case NS_CLIENT:
-		// We can only be receiving P2P communication if we are a client of another
-		// listen server, make sure that the session has the right data
-		if ( sv.IsDedicated() )
-			return 0;
-		if ( sv.IsActive() )
-			return 0;
-		// Otherwise check how many players are connected to our session, if nobody is connected
-		// then do no P2P communication with nobody
-		if ( !g_pMatchFramework || !g_pMatchFramework->GetMatchSession() ||
-			( g_pMatchFramework->GetMatchSession()->GetSessionSettings()->GetInt( "members/numMachines", 0 ) < 2 ) ||
-			Q_stricmp( g_pMatchFramework->GetMatchSession()->GetSessionSettings()->GetString( "server/server" ), "listen" ) )
-			return 0;
-		break;
-	case NS_SERVER:
-		// Dedicated servers don't do P2P communication
-		if ( sv.IsDedicated() )
-			return 0;
-		// If we are not running a listen server then there shouldn't be any P2P communication
-		if ( !sv.IsActive() )
-			return 0;
-		// Otherwise check how many players are connected to our session, if nobody is connected
-		// then do no P2P communication with nobody
-		if ( !g_pMatchFramework || !g_pMatchFramework->GetMatchSession() ||
-			( g_pMatchFramework->GetMatchSession()->GetSessionSettings()->GetInt( "members/numMachines", 0 ) < 2 ) )
-			return 0;
-		break;
-	default:
-		// There can be no P2P communication on any other socket type
-		return 0;
-	}
-
-	uint32 cubMsg = 0;
-	CSteamID steamIDRemote;
-
-	// if no data to read, will return false
-	if ( !Steam3Client().SteamNetworking()->ReadP2PPacket( buf, len, &cubMsg, &steamIDRemote, GetChannelForSocketType( eSocketType ) ) || cubMsg == 0 )
-		return 0;
-
-	// We have the SteamID for a user who sent us a packet on the channel, but we dont know on what channel the sender is waiting for a response.
-	// We could add the response channel to each packet, but because clients only communicate with servers, and vice versa, we can assume
-	// that the sender is our opposite. This conversion is done in CSteamSocket::GetTargetSocketType()
-
-	// could be a new connection from this user.. add if necessary
-	CSteamSocket *pSocket = FindSocketForUser( eSocketType, steamIDRemote );
-	if ( !pSocket )
-	{
-		pSocket = CreateConnection( eSocketType, steamIDRemote );
-		Assert( pSocket );
-	}
-
-	// got data.. update params
-	*from = ns_address( pSocket->GetNetAddress() );
-
-	if ( net_steamcnx_debug.GetInt() >= 3 )
-	{
-		ConColorMsg( STEAM_CNX_COLOR, "  Received from %llx %u bytes on %s\n", steamIDRemote.ConvertToUint64(), cubMsg, s_SocketIndexMap->GetNameByToken( eSocketType ) );
-	}
-
-	return cubMsg;
+	// P2P packets could only come from members of the same match session, so
+	// there are none to read
+	return 0;
 }
 
 ISteamSocketMgr::ESteamCnxType CSteamSocketMgr::GetCnxType()

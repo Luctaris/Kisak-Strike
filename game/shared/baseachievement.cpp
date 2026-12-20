@@ -726,20 +726,7 @@ const char *CBaseAchievement::GetComponentDisplayString( int iComponent )
 //-----------------------------------------------------------------------------
 void CBaseAchievement::SetAssetAward( const char* assetAwardName )
 {
-	TitleAvatarAwardsDescription_t const *pTitleAssetMap = g_pMatchFramework->GetMatchTitle()->DescribeTitleAvatarAwards();
-	while ( pTitleAssetMap && pTitleAssetMap->m_szAvatarAwardName )
-	{
-		if ( !Q_stricmp( pTitleAssetMap->m_szAvatarAwardName, assetAwardName ) )
-		{
-			SetAssetAwardID( pTitleAssetMap->m_idAvatarAward );
-			return;
-		}
-		else
-		{
-			++pTitleAssetMap;
-		}
-	}
-
+	// Avatar awards only exist on the xbox
 	SetAssetAwardID( 0 );
 }
 

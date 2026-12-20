@@ -333,9 +333,6 @@ public: // IServerMessageHandlers
 	CNetMessageBinder m_SVCMsgSounds;
 	CNetMessageBinder m_SVCMsgEntityMsg;
 
-public: // IMatchEventsSink
-	virtual void OnEvent( KeyValues *pEvent );
-
 public: 
 	inline	bool IsActive( void ) const { return m_nSignonState == SIGNONSTATE_FULL; };
 	inline	bool IsConnected( void ) const { return m_nSignonState >= SIGNONSTATE_CONNECTED; };
@@ -351,7 +348,6 @@ public:
 	virtual void RunFrame ( void );
 	virtual void CheckForResend ( bool bForceResendNow = false );
 	virtual void CheckForReservationResend( void );
-	virtual void ResendGameDetailsRequest( const ns_address &adr );
 	virtual void InstallStringTableCallback( char const *tableName ) { }
 	virtual bool HookClientStringTable( char const *tableName ) { return false; }
 	virtual bool LinkClasses( void );
@@ -425,9 +421,7 @@ private:
 
 	void ConnectInternal( const char *pchPublicAddress, char const *pchPrivateAddress, int numPlayers, const char* szJoinType );
 
-	void RememberIPAddressForLobby( uint64 unLobbyID, const ns_address &adrRemote );
 	bool IsRemoteInList( char const *pchAdrCheck ) const;
-	bool ShouldUseDirectConnectAddress( const CAddressList &list ) const;
 
 public:
 	// Connection to server.			
@@ -441,17 +435,6 @@ public:
 
 	// Address for actual packets (may  differ from m_szRetryAddress)
 	CAddressList	m_Remote;
-	
-	struct DirectConnectLobby_t
-	{
-		DirectConnectLobby_t() : m_flEndTime( -1 ), m_unLobbyID( 0ull ) {}
-
-		float		m_flEndTime;
-		ns_address	m_adrRemote;
-		uint64		m_unLobbyID;
-	};
-
-	DirectConnectLobby_t	m_DirectConnectLobby;
 
 	uint64			m_ListenServerSteamID;
 
@@ -528,9 +511,6 @@ public:
 	bool	m_bEnteredPassword;
 	bool	m_bWaitingForPassword;
 
-#if ENGINE_CONNECT_VIA_MMS
-	bool	m_bWaitingForServerGameDetails;
-#endif
 
 	DeferredConnection_t			m_DeferredConnection;
 	CUtlMap< int32, byte*, int32, CDefLess< int32 > > m_mapGeneratedEncryptionKeys;

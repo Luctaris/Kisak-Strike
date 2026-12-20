@@ -56,7 +56,6 @@
 #include "snd_dev_xaudio.h"
 #endif
 #include "snd_sfx.h"
-#include "snd_stubs.h"
 #include "snd_audio_source.h"
 #include "snd_wave_source.h"
 #include "snd_wave_temp.h"

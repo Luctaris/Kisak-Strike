@@ -138,7 +138,6 @@ public: // IConnectionlessPacketHandler implementation
 	void	CheckTimeouts (void);
 	void	UpdateUserSettings(void);
 	void	SendPendingServerInfo(void);
-	void	OnSteamServerLogonSuccess( uint32 externalIP );
 
 	INetworkStringTable *GetInstanceBaselineTable( void );
 	INetworkStringTable *GetLightStyleTable( void );

@@ -929,8 +929,7 @@ class CAchievementCS_AvengeFriend : public CCSBaseAchievement
 					C_CS_PlayerResource *cs_PR = dynamic_cast<C_CS_PlayerResource *>( g_PR );
 					if ( cs_PR && pAvengedPlayer )
 					{
-						XUID nOtherXUID = cs_PR->GetXuid( pAvengedPlayer->entindex() );
-						if ( g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetFriendByXUID( nOtherXUID ) )
+						if ( pLocalPlayer->HasPlayerAsFriend( pAvengedPlayer ) )
 						{
 							AwardAchievement();
 						}

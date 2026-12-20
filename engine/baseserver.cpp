@@ -489,22 +489,6 @@ bool CBaseServer::IsSinglePlayerGame() const
 	if ( m_nMaxclients <= 1 )
 		return true;
 
-	#if !defined( PORTAL2 ) && !defined( CSTRIKE15 )
-	//
-	// Portal 2 offline splitscreen games should NOT be paused
-	// transition movies during loading rely on player think functions
-	// See bugbait 81253: https://bugbait.valvesoftware.com/show_bug.cgi?id=81253
-	//
-	if ( IMatchSession *pIMatchSession = g_pMatchFramework->GetMatchSession() )
-	{
-		if ( KeyValues *pSettings = pIMatchSession->GetSessionSettings() )
-		{
-			char const *szNetwork = pSettings->GetString( "system/network", "" );
-			if ( szNetwork && !Q_stricmp( szNetwork, "offline" ) )
-				return true;
-		}
-	}
-	#endif
 #endif
 
 	return false;
@@ -948,21 +932,6 @@ bool CBaseServer::ProcessConnectionlessPacket(netpacket_t * packet)
 		case A2S_SERVERQUERY_GETCHALLENGE: ReplyServerChallenge( packet->from );
 							break;
 
-#if ENGINE_CONNECT_VIA_MMS
-		case C2S_VALIDATE_SESSION: {
-										int protocol = msg.ReadLong();
-										uint64 uiXuid = msg.ReadLongLong();
-										uint64 uiSessionId = msg.ReadLongLong();
-										Msg( "C2S_VALIDATE_SESSION from %llx, session %llx, protocol %d.\n", uiXuid, uiSessionId, protocol );
-
-										if ( GetHostVersion() == protocol )
-										{
-											extern void HostValidateSessionImpl();
-											HostValidateSessionImpl();
-										}
-								   }
-								   break;
-#endif
 
 		case C2S_CONNECT :	{	char cdkey[STEAM_KEYSIZE];
 								char name[256] = {};
@@ -1180,10 +1149,6 @@ bool CBaseServer::ProcessConnectionlessPacket(netpacket_t * packet)
 		case A2A_CUSTOM	:	// TODO fire game event with string and adr so 3rd party tool can get it
 			break;
 
-#if ENGINE_CONNECT_VIA_MMS
-		case A2S_RESERVE :	ReplyReservationRequest( packet->from, msg );
-							break;
-#endif
 
 		case A2S_RESERVE_CHECK : ReplyReservationCheckRequest( packet->from, msg );
 								 break;
@@ -1207,15 +1172,6 @@ bool CBaseServer::ProcessConnectionlessPacket(netpacket_t * packet)
 
 				break;
 			}
-
-		case 0 :
-			{
-				// Feed into matchmaking
-				KeyValues *notify = new KeyValues( "OnNetLanConnectionlessPacket" );
-				notify->SetPtr( "rawpkt", packet );
-				g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( notify );
-			}
-			break;
 
 		case A2S_INFO:
 			// Handle A2S_INFO ourselves, we are concealing SteamID of the game server and report players differently
@@ -1766,14 +1722,6 @@ void CBaseServer::ReplyChallenge( const ns_address &adr, bf_read &inmsg )
 				}
 				else
 				{
-					#if ENGINE_CONNECT_VIA_MMS
-					msg.WriteString( "connect-granted" );
-				
-					m_flTimeReservationGraceStarted = net_time;
-					m_adrReservationGraceStarted = adr;
-
-					DevMsg( "Server requires lobby reservation and is unreserved: granting reservation grace period to %s\n", ns_address_render( adr ).String() );
-					#else
 					if ( m_pnReservationCookieSession && *m_pnReservationCookieSession )
 					{
 						// Reserve in place
@@ -1789,7 +1737,6 @@ void CBaseServer::ReplyChallenge( const ns_address &adr, bf_read &inmsg )
 						DevMsg( "Server is not connected to matchmaking backend, ignoring challenge from %s\n", ns_address_render( adr ).String() );
 						return;
 					}
-					#endif
 				}
 			}
 		}
@@ -1814,37 +1761,8 @@ void CBaseServer::ReplyChallenge( const ns_address &adr, bf_read &inmsg )
 
 		msg.WriteByte( bWillRequirePassword ? 1 : 0 );
 
-		#if ENGINE_CONNECT_VIA_MMS
-		if ( !bAllowDC )
-		{
-			msg.WriteLongLong( (uint64)-1 );
-			msg.WriteByte( 0 );
-		}
-		else
-		{
-			if ( !IsHLTV() )
-			{
-				msg.WriteLongLong( sv.GetReservationCookie() );
-			}
-			else
-			{
-				msg.WriteLongLong( 0 );
-			}
-			static ConVar *dcFriendsReqd = cvar->FindVar( "sv_dc_friends_reqd" );
-			
-			if ( !IsHLTV() && dcFriendsReqd )
-			{
-				msg.WriteByte( dcFriendsReqd->GetInt() );
-			}
-			else
-			{
-				msg.WriteByte( 0 );
-			}			
-		}
-		#else
 		msg.WriteLongLong( ( uint64 ) -1 );
 		msg.WriteByte( 0 );
-		#endif
 
 		msg.WriteByte( serverGameDLL->IsValveDS() ? 1 : 0 );
 		
@@ -2663,15 +2581,6 @@ void CBaseServer::SendPendingServerInfo()
 		{
 			cl->SendServerInfo();
 		}
-	}
-}
-
-void CBaseServer::OnSteamServerLogonSuccess( uint32 externalIP )
-{
-	for (int i=0 ; i< m_Clients.Count() ; i++ )
-	{
-		CBaseClient	*cl = m_Clients[ i ];
-		cl->OnSteamServerLogonSuccess( externalIP );
 	}
 }
 

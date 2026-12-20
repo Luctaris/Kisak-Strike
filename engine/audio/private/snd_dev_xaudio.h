@@ -10,14 +10,13 @@
 #include "audio_pch.h"
 #include "inetmessage.h"
 #include "netmessages.h"
-#include "engine/ienginevoice.h"
 
 class IAudioDevice;
 IAudioDevice *Audio_CreateXAudioDevice( bool bInitVoice );
 
 #if defined ( _X360 )
 
-class CXboxVoice : public IEngineVoice
+class CXboxVoice
 {
 public:
 	CXboxVoice();

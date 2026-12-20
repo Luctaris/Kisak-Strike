@@ -1326,7 +1326,6 @@ void C_HLTVCamera::Update()
 				if ( g_pMatchFramework )
 				{
 					g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues( "OnDemoFileEndReached" ) );
-					g_pMatchFramework->CloseSession();
 				}
 				return;
 			}

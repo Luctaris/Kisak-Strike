@@ -3157,13 +3157,6 @@ static void LoadSaveGame( const char *savename, bool bLetToolsOverrideLoadGameEn
 	// Put up loading plaque
 	SCR_BeginLoadingPlaque();
 
-	{
-		// Prepare the offline session for server reload
-		KeyValues *pEvent = new KeyValues( "OnEngineClientSignonStatePrepareChange" );
-		pEvent->SetString( "reason", "load" );
-		g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( pEvent );
-	}
-
 	Host_Disconnect( false );	// stop old game
 
 	HostState_LoadGame( savename, false, bLetToolsOverrideLoadGameEnts );
@@ -3191,15 +3184,6 @@ void Host_Loadgame_f( const CCommand &args )
 		ConMsg ("Can't load in multiplayer games.\n");
 		return;
 	}
-
-#ifdef PORTAL2
-	if ( g_pMatchFramework->GetMatchSession() &&
-		V_stricmp( g_pMatchFramework->GetMatchSession()->GetSessionSettings()->GetString( "game/mode" ), "sp" ) )
-	{
-		ConMsg( "Loading is only allowed in single-player game.\n" );
-		return;
-	}
-#endif
 
 	if ( !serverGameDLL->SupportsSaveRestore() )
 	{

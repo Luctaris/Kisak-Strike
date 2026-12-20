@@ -332,7 +332,6 @@ if( USE_SCALEFORM )
         target_sources(${OUTBINNAME} PRIVATE "cstrike15/Scaleform/upsell_scaleform.cpp")
         target_sources(${OUTBINNAME} PRIVATE "cstrike15/Scaleform/howtoplaydialog_scaleform.cpp")
         target_sources(${OUTBINNAME} PRIVATE "cstrike15/Scaleform/medalstatsdialog_scaleform.cpp")
-        target_sources(${OUTBINNAME} PRIVATE "cstrike15/Scaleform/leaderboardsdialog_scaleform.cpp")
         target_sources(${OUTBINNAME} PRIVATE "cstrike15/Scaleform/loadingscreen_scaleform.cpp")
         target_sources(${OUTBINNAME} PRIVATE "cstrike15/Scaleform/splitscreensignon.cpp")
     #}

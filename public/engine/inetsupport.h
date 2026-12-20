@@ -107,9 +107,6 @@ public:
 	virtual bool ServerPing( const ns_address &netAdrPublic,
 		IMatchAsyncOperationCallback *pCallback, IMatchAsyncOperation **ppAsyncOperation ) = 0;
 
-	// When client event is fired
-	virtual void OnMatchEvent( KeyValues *pEvent ) = 0;
-
 	// Process incoming net packets on the socket
 	virtual void ProcessSocket( int sock, IConnectionlessPacketHandler * pHandler ) = 0;
 
@@ -123,7 +120,7 @@ public:
 	virtual ISteamNetworkingUtils *GetSteamNetworkingUtils() = 0;
 };
 
-#define INETSUPPORT_VERSION_STRING "INETSUPPORT_003"
+#define INETSUPPORT_VERSION_STRING "INETSUPPORT_004"
 
 
 #endif // INETSUPPORT_H

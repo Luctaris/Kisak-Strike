@@ -23,6 +23,7 @@
 class IFileSystem;				// include FileSystem.h
 class IUniformRandomStream;		// include vstdlib/random.h
 class IEngineSound;				// include engine/IEngineSound.h
+class INetSupport;				// include engine/inetsupport.h
 class IVEngineServer;			
 class IVoiceServer;
 class IStaticPropMgrServer;
@@ -55,6 +56,7 @@ extern IServerEngineTools		*serverenginetools;
 extern IServerFoundry			*serverfoundry;
 extern IXboxSystem				*xboxsystem; // 360 only
 extern IScriptManager			*scriptmanager;
+extern INetSupport				*g_pNetSupport;
 
 #if !defined( NO_STEAM )
 extern CSteamAPIContext			*steamapicontext; // available on game clients

@@ -1478,13 +1478,6 @@ CON_COMMAND( reload, "Reload the most recent saved game (add setpos to jump to c
 	// Put up loading plaque
   	SCR_BeginLoadingPlaque();
 
-	{
-		// Prepare the offline session for server reload
-		KeyValues *pEvent = new KeyValues( "OnEngineClientSignonStatePrepareChange" );
-		pEvent->SetString( "reason", "reload" );
-		g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( pEvent );
-	}
-
 	Host_Disconnect( false );	// stop old game
 
 	if ( pSaveName && saverestore->SaveFileExists( pSaveName ) )
@@ -2492,7 +2485,7 @@ CON_COMMAND( killserver, "Shutdown the server." )
 	{
 		// close network sockets and reopen if multiplayer game
 		NET_SetMultiplayer( false );
-		NET_SetMultiplayer( !!( g_pMatchFramework->GetMatchTitle()->GetTitleSettingsFlags() & MATCHTITLE_SETTING_MULTIPLAYER ) );
+		NET_SetMultiplayer( true );
 	}
 }
 

@@ -71,9 +71,6 @@ public:
 	virtual bool ServerPing( const ns_address &netAdrPublic,
 		IMatchAsyncOperationCallback *pCallback, IMatchAsyncOperation **ppAsyncOperation ) OVERRIDE;
 
-	// When client event is fired
-	virtual void OnMatchEvent( KeyValues *pEvent );
-
 	// Process incoming net packets on the socket
 	virtual void ProcessSocket( int sock, IConnectionlessPacketHandler * pHandler );
 

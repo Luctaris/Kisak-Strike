@@ -69,7 +69,8 @@
 // This is here just for legacy support of older .dlls!!!
 #include "SoundEmitterSystem/isoundemittersystembase.h"
 #include "eiface.h"
-#include "matchmaking/imatchframework.h"
+#include "matchframework/mm_framework.h"
+#include "matchframework/mm_events.h"
 #include "profile.h"
 #include "status.h"
 
@@ -147,9 +148,6 @@ extern CreateInterfaceFn g_ClientFactory;
 bool g_bRunningFromPerforce;
 AppId_t g_unSteamAppID = k_uAppIdInvalid;
 
-CSysModule *g_pMatchmakingDllModule = NULL;
-CreateInterfaceFn g_pfnMatchmakingFactory = NULL;
-
 IVJobs * g_pVJobs = NULL;
 
 #ifdef ENGINE_MANAGES_VJOBS
@@ -159,8 +157,6 @@ bool g_bVjobsReload = false;
 bool g_bVjobsTest = false; // this is temporary, debug-only variable
 #endif
 
-
-IMatchFramework *g_pIfaceMatchFramework = NULL;
 bool s_bIsDedicatedServer = false;
 
 //-----------------------------------------------------------------------------
@@ -2180,61 +2176,13 @@ bool CModAppSystemGroup::Create()
 #endif
 	//////////////////////////////////////////////////////////////////////////
 	//
-	// Matchmaking
+	// Match framework
 	//
 
-	Assert ( !g_pMatchmakingDllModule );
-
-	// Check the signature on the client dll.  If this fails we load it anyway but put this client
-	// into insecure mode so it won't connect to secure servers and get VAC banned
-	if ( !IsServerOnly() && !Host_AllowLoadModule( "matchmaking" DLL_EXT_STRING, "GAMEBIN", false ) )
-	{
-		// not supposed to load this but we will anyway
-		Host_DisallowSecureServers();
-	}
-
-	// loads the matchmaking.dll
-	g_pMatchmakingDllModule = g_pFileSystem->LoadModule(
-		IsServerOnly() ? ( "matchmaking_ds" DLL_EXT_STRING ) : ( "matchmaking" DLL_EXT_STRING ),
-		"GAMEBIN", false );
-
-	if ( g_pMatchmakingDllModule )
-	{
-		g_pfnMatchmakingFactory = Sys_GetFactory( g_pMatchmakingDllModule );
-		if ( g_pfnMatchmakingFactory )
-		{
-			g_pIfaceMatchFramework = ( IMatchFramework * ) g_pfnMatchmakingFactory( IMATCHFRAMEWORK_VERSION_STRING, NULL );
-
-			if ( !g_pIfaceMatchFramework )
-			{
-				if( IsPS3() )
-					return false;
-				else
-					Sys_Error( "Could not get matchmaking.dll interface from library matchmaking" );
-			}
-			
-			// matchmaking.dll wasn't loaded by the time tier2 libraries were connecting,
-			// set it up in engine now
-			g_pMatchFramework = g_pIfaceMatchFramework;
-		}
-		else
-		{
-			if( IsPS3() )
-				return false;
-			else
-				Sys_Error( "Could not find factory interface in library matchmaking" );
-		}
-	}
-	else
-	{	
-		// library failed to load
-		if( IsPS3() )
-			return false;
-		else
-			Sys_Error( "Could not load library matchmaking" );
-	}
-
-	AddSystem( g_pIfaceMatchFramework, IMATCHFRAMEWORK_VERSION_STRING );
+	// tier2 libraries of the engine are already connected, so they need to be
+	// told about the match framework here
+	g_pMatchFramework = g_pMMF;
+	AddSystem( g_pMatchFramework, IMATCHFRAMEWORK_VERSION_STRING );
 	
 	Host_SubscribeForProfileEvents( true );
 
@@ -2439,7 +2387,6 @@ void CModAppSystemGroup::Destroy()
 	if ( g_pMatchFramework )
 	{
 		TRACESHUTDOWN( g_pMatchFramework->Shutdown() );
-		g_pMatchFramework = NULL;
 	}
 
 	// unload game and client .dlls
@@ -2451,15 +2398,11 @@ void CModAppSystemGroup::Destroy()
 	}
 #endif
 	
-	/// Matchmaking
+	/// Match framework
 
 	Host_SubscribeForProfileEvents( false );
 
-	FileSystem_UnloadModule( g_pMatchmakingDllModule );
-
-	g_pIfaceMatchFramework = NULL;
-	g_pMatchmakingDllModule = NULL;
-	g_pfnMatchmakingFactory = NULL;
+	g_pMatchEventsSubscription->Reset();
 	g_pMatchFramework = NULL;
 
 	/// vjobs

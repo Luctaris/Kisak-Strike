@@ -893,14 +893,6 @@ bool CBaseClient::SendServerInfo( void )
 
 	serverinfo.WriteToBuffer( msg );
 
-	if ( g_pMatchFramework && !sv.GetReservationCookie() )
-	{
-		KeyValues *kvUpdate = new KeyValues( "OnEngineListenServerStarted" );
-		if ( Steam3Server().SteamGameServer() )
-			kvUpdate->SetInt( "externalIP", Steam3Server().SteamGameServer()->GetPublicIP() );
-		g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( kvUpdate );
-	}
-
 	// send first tick
 	m_nSignonTick = m_Server->m_nTickCount;
 	
@@ -946,16 +938,6 @@ bool CBaseClient::SendServerInfo( void )
 	COM_TimestampedLog( " CBaseClient::SendServerInfo(finished)" );
 
 	return true;
-}
-
-void CBaseClient::OnSteamServerLogonSuccess( uint32 externalIP )
-{
-	if ( g_pMatchFramework && !sv.GetReservationCookie() )
-	{
-		KeyValues *kvUpdate = new KeyValues( "OnEngineListenServerStarted" );
-		kvUpdate->SetInt( "externalIP", externalIP );		
-		g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( kvUpdate );
-	}
 }
 
 CClientFrame *CBaseClient::GetDeltaFrame( int nTick )

@@ -22,7 +22,6 @@
 #include "engineinterface.h"
 #include "interfaces/interfaces.h"
 #include "matchmaking/imatchframework.h"
-#include "matchmaking/iplayermanager.h"
 #include "gameui_util.h"
 #include "c_plantedc4.h"
 #include "sfhudfreezepanel.h"
@@ -794,19 +793,7 @@ void SFHudReticle::ProcessInput( void )
 						index = m_playerIDs.Count();
 						bExists = true;
 
-						bool bFriend = false;
-
-						C_CS_PlayerResource *cs_PR = dynamic_cast<C_CS_PlayerResource *>( g_PR );
-						if ( cs_PR )
-						{
-							XUID nOtherXUID = cs_PR->GetXuid( pOtherPlayer->entindex() );
-							if ( g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetFriendByXUID( nOtherXUID ) )
-							{
-								bFriend = true;
-							}
-						}
-						
-						AddNewPlayerID( pOtherPlayer, bShowIDName, bFriend );
+						AddNewPlayerID( pOtherPlayer, bShowIDName, false );
 					}
 
 					if ( m_playerIDs.Count() > 0 && index < m_playerIDs.Count() )

@@ -302,35 +302,7 @@ void CCSTeamMenuScaleform::Show( void )
 
 			C_CSPlayer *pLocalPlayer = C_CSPlayer::GetLocalCSPlayer();
 
-			// Determine if we came into this map with a pre-assigned team (ie. team matchmaking) - if so, join that team immediately and 
-			//	display the team assignment now
 			int preassignTeam = -1;
-			if ( 0 && pLocalPlayer && pLocalPlayer->GetTeamNumber() == TEAM_UNASSIGNED )
-			{
-				IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession();
-				KeyValues *pSettings = pMatchSession ? pMatchSession->GetSessionSettings() : NULL;
-
-				if ( pSettings )
-				{
-					// Either one of these will be set, depending on which team we were assigned to
-					int team = pSettings->GetInt( "server/team", -1);
-					// Clear value so we don't use it again later
-					if ( team != -1 )
-						pSettings->SetInt( "server/team", -1);
-
-					if ( team == -1 )
-					{
-						team = pSettings->GetInt( "conteam", -1);
-						if ( team != -1 )
-							pSettings->SetInt( "conteam", -1);
-					}
-
-					if (team != -1)
-					{
-						preassignTeam = (team == 1) ? TEAM_CT: TEAM_TERRORIST;
-					}
-				}
-			}
 
 			if ( mp_force_assign_teams.GetBool() )
 			{

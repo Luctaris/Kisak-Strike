@@ -14,7 +14,6 @@
 #include "steam/steam_api.h"
 #include "GameEventListener.h"
 #include "cs_gamestats_shared.h"
-#include "matchmaking/cstrike15/imatchext_cstrike15.h"
 #include "steamworks_gamestats_client.h"
 #include "gametypes.h"
 #include "cs_gamerules.h"
@@ -24,12 +23,6 @@ struct PlayerStatData_t
 	wchar_t*    pStatDisplayName;			// Localized display name of the stat
 	int         iStatId;					// CSStatType_t enum value of stat
 	int32       iStatValue;                 // Value of the stat
-};
-
-enum CSSyncStatValueDirection_t
-{
-	CSSTAT_WRITE_STAT,
-	CSSTAT_READ_STAT
 };
 
 enum CSClientCsgoGameEventType_t
@@ -166,10 +159,6 @@ public:
 	// [jhail] Reset all leaderboard data on partnernet.  Does not work on retail builds/hardware.
 	void		ResetLeaderboardStats( void );
 
-	void		IncrementMatchmakingData( const StatsCollection_t &stats );
-	void		UpdateMatchmakingData( void );
-	void		ResetMatchmakingData( MatchmakingDataScope mmDataScope );
-
 	const StatsCollection_t&	GetLifetimeStats( int nUserSlot );
 	const StatsCollection_t&	GetMatchStats( int nUserSlot );
 
@@ -177,18 +166,6 @@ public:
 	const StatsCollection_t&	GetRoundStats( int nUserSlot );
 
 	bool		MsgFunc_PlayerStatsUpdate( const CCSUsrMsg_PlayerStatsUpdate &msg );
-
-	bool ValidateTitleBlockVersion( struct TitleDataFieldsDescription_t const *pFields, class IPlayerLocal *pPlayerLocal, CSSyncStatValueDirection_t eOp, int titleBlockNo );
-
-	bool SyncCSStatsToTitleData( int iController, CSSyncStatValueDirection_t eOp );
-	bool SyncCSLoadoutsToTitleData( int iController, CSSyncStatValueDirection_t eOp );
-	bool SyncCSMatchmakingDataToTitleData( int iController, CSSyncStatValueDirection_t eOp );
-	bool SyncCSRankingDataToTitleData( int iController, CSSyncStatValueDirection_t eOp );
-
-
-
-	// [jhail] write stats to the leaderboard
-	void WriteLeaderboardStats( void );
 
 	// Public OGS functions and data
 #if !defined( _GAMECONSOLE )

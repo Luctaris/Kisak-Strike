@@ -30,17 +30,6 @@ public:
 
 uint64 DLCHelper::GetInstalledDLCMask( void )
 {
-//	Assert( g_pMatchFramework );
-//	return g_pMatchFramework->GetMatchSystem()->GetDlcManager()->GetDataInfo()->GetUint64( "@info/installed" ); 
-
-	//static ConVarRef mm_dlcs_mask_fake( "mm_dlcs_mask_fake" );
-	//char const *szFakeDlcsString = mm_dlcs_mask_fake.GetString();
-	//if ( *szFakeDlcsString )
-	//	return atoi( szFakeDlcsString );
-
-	//static ConVarRef mm_dlcs_mask_extras( "mm_dlcs_mask_extras" );
-	//uint64 uiDLCmask = ( unsigned ) mm_dlcs_mask_extras.GetInt();
-
 	uint64 uiDLCmask = 0;
 	bool bSearchPath = false;
 	int numDLCs = g_pFullFileSystem->IsAnyDLCPresent( &bSearchPath );

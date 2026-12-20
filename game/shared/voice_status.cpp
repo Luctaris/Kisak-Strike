@@ -37,10 +37,6 @@
 
 #if defined ( CSTRIKE15 )
 #include "c_cs_player.h"
-#include "matchmaking/imatchtitle.h"
-#include "matchmaking/iplayer.h"
-#include "matchmaking/mm_helpers.h"
-#include "matchmaking/imatchframework.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -65,7 +61,7 @@ ConVar voice_icons_method( "voice_icons_method", "2", FCVAR_NONE, "0 = classic s
 
 #if defined ( CSTRIKE15 )
 ConVar cl_mute_enemy_team( "cl_mute_enemy_team", "0", FCVAR_ARCHIVE, "Block all communication from players on the enemy team." );
-ConVar cl_mute_all_but_friends_and_party( "cl_mute_all_but_friends_and_party", "0", FCVAR_ARCHIVE, "Only allow communication from friends and matchmaking party members. Doesn't apply to competitive matchmaking games." );
+ConVar cl_mute_all_but_friends_and_party( "cl_mute_all_but_friends_and_party", "0", FCVAR_ARCHIVE, "Only allow communication from friends. Doesn't apply to competitive matchmaking games." );
 #endif
 
 // ---------------------------------------------------------------------- //
@@ -719,16 +715,6 @@ bool CVoiceStatus::IsPlayerBlocked(int iPlayer)
 }
 
 
-bool IsPartyMember( XUID xuidPlayer )
-{
-	if ( IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession() )
-	{
-		return SessionMembersFindPlayer( pMatchSession->GetSessionSettings(), xuidPlayer ) != NULL;
-	}
-	return false;
-}
-
-
 bool CVoiceStatus::ShouldHideCommunicationFromPlayer( int iPlayerIndex )
 {
 #if defined ( CSTRIKE15 )
@@ -748,15 +734,7 @@ bool CVoiceStatus::ShouldHideCommunicationFromPlayer( int iPlayerIndex )
 		if ( engine->IsPlayingDemo() )
 			return false;
 		C_CSPlayer * pOther = ToCSPlayer( UTIL_PlayerByIndex( iPlayerIndex ) );
-		CSteamID otherID;
-		bool bIsInParty = false;
-		if ( pOther && pOther->GetSteamID( &otherID ) )
-		{
-			if ( IsPartyMember( otherID.ConvertToUint64() ) )
-				bIsInParty = true;
-		}
-
-		if ( pLocalPlayer && !pLocalPlayer->HasPlayerAsFriend( pOther ) && !bIsInParty )
+		if ( pLocalPlayer && !pLocalPlayer->HasPlayerAsFriend( pOther ) )
 			return true;
 	}
 

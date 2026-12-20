@@ -506,9 +506,6 @@ CBaseClientState::CBaseClientState() :
 	m_nReservationMsgRetryNumber = 0;
 	m_bEnteredPassword = false;
 	m_bWaitingForPassword = false;
-#if ENGINE_CONNECT_VIA_MMS
-	m_bWaitingForServerGameDetails = false;
-#endif
 	m_nServerReservationCookie = 0;
 	m_pKVGameSettings = NULL;
 	m_unUGCMapFileID = 0;
@@ -736,9 +733,6 @@ bool CBaseClientState::SetSignonState ( int state, int count, const CNETMsg_Sign
 
 	if ( m_nSignonState < SIGNONSTATE_CONNECTED && state >= SIGNONSTATE_CONNECTED )
 	{
-		// Reset direct connect lobby once client is in game
-		m_DirectConnectLobby = DirectConnectLobby_t();
-
 		// Reset all client-generated keys that are too old
 		if ( m_mapGeneratedEncryptionKeys.Count() > 300 )
 		{
@@ -1078,12 +1072,6 @@ void CBaseClientState::ConnectInternal( const char *pchPublicAddress, char const
 	m_Remote.AddRemote( pchPublicAddress, "public" );
 	m_Remote.AddRemote( pchPrivateAddress, "private" );
 
-	if ( ShouldUseDirectConnectAddress( m_Remote ) )
-	{
-		ConColorMsg( Color( 0, 255, 0, 255 ), "Adding direct connect address to connection %s\n",  ns_address_render( m_DirectConnectLobby.m_adrRemote ).String() );
-		m_Remote.AddRemote( ns_address_render( m_DirectConnectLobby.m_adrRemote ).String(), "direct" );
-	}
-
 	//standard connect always connects one players.
 	m_nNumPlayersToConnect = numPlayers;
 
@@ -1207,9 +1195,6 @@ void CBaseClientState::Disconnect( bool bShowMainMenu )
 {
 	m_DeferredConnection.m_bActive = false;
 	m_bWaitingForPassword = false;
-#if ENGINE_CONNECT_VIA_MMS
-	m_bWaitingForServerGameDetails = false;
-#endif
 	m_bEnteredPassword = false;
 	m_flConnectTime = -FLT_MAX;
 	m_nRetryNumber = 0;
@@ -1431,24 +1416,6 @@ void CBaseClientState::CheckForResend ( bool bForceResendNow /* = false */ )
 		ConMsg ("%s %s...\n", m_nRetryNumber == 0 ? "Connecting to" : "Retrying", desc.String() );
 	}
 
-#ifndef DEDICATED
-#if ENGINE_CONNECT_VIA_MMS
-	if ( m_bWaitingForServerGameDetails )
-		// This is a special handler for when we need to fetch server game details
-		// before we can connect to the server
-	{
-		for ( int i = 0; i < m_Remote.Count(); ++i )
-		{
-			Remote_t &remote = m_Remote.Get( i );
-			ResendGameDetailsRequest( remote.m_adrRemote );
-		}
-
-		++m_nRetryNumber;
-		return;
-	}
-#endif
-#endif
-
 	char payload[ 128 ];
 	Q_snprintf( payload, sizeof( payload ), "%cconnect0x%08X", A2S_GETCHALLENGE, m_DeferredConnection.m_nChallenge );
 
@@ -1531,14 +1498,6 @@ void CBaseClientState::CheckForResend ( bool bForceResendNow /* = false */ )
 	}
 
 	++m_nRetryNumber;
-}
-
-void CBaseClientState::ResendGameDetailsRequest( const ns_address &adr )
-{
-#ifndef DEDICATED
-	g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues(
-		"Client::ResendGameDetailsRequest", "to", ns_address_render( adr ).String() ) );
-#endif
 }
 
 static void Read_S2A_INFO_SRC( const ns_address &from, bf_read *msg )
@@ -1723,7 +1682,6 @@ bool CBaseClientState::ProcessConnectionlessPacket( netpacket_t *packet )
 //				m_nServerReservationCookie = 0;
 //				m_pServerReservationCallback = NULL;
 //#if !defined(DEDICATED)
-//				g_pMatchFramework->CloseSession();
 //				g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues( "OnClientInsecureBlocked", "reason", "connect" ) );
 //#endif
 //				Disconnect();
@@ -1818,28 +1776,6 @@ bool CBaseClientState::ProcessConnectionlessPacket( netpacket_t *packet )
 					dc.m_bRequiresPassword ? "yes" : "no",
 					dc.m_unLobbyID );
 
-				#if ENGINE_CONNECT_VIA_MMS
-				// Check if server is denying dc. If it sent us a -1 then we have to use our own reservation id.
-				// This will work if we joined the right lobby, otherwise it will fail
-				if ( dc.m_unLobbyID == (uint64)(-1) )
-				{
-					// GSidhu - Detect the case when we are trying to direct connect - ensure the reservation
-					// cookie we are holding is reset to 0 between session
-
-					//if ( m_nServerReservationCookie == 0 )
-					//{
-					//	COM_ExplainDisconnection( true, "Connecting to a Competitive mode game on a Valve CS:GO server is not allowed, use matchmaking instead.\n" );
-					//	Disconnect();
-					//	break;
-					//}
-					// else
-					{
-						dc.m_unLobbyID = m_nServerReservationCookie;
-					}
-				}
-
-				RememberIPAddressForLobby( dc.m_unLobbyID, dc.m_adrServerAddress );
-				#endif
 
 				if ( !dc.m_chLobbyType[0] && !dc.m_unLobbyID && dc.m_bRequiresPassword &&
 					( !password.GetString()[ 0 ] ) )
@@ -2016,19 +1952,6 @@ bool CBaseClientState::ProcessConnectionlessPacket( netpacket_t *packet )
 
 		break;
 
-#ifndef DEDICATED
-	case 0:
-		{
-			// Feed into matchmaking
-			packet->message = msgOriginal;
-			KeyValues *notify = new KeyValues( "OnNetLanConnectionlessPacket" );
-			notify->SetPtr( "rawpkt", packet );
-
-			g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( notify );
-		}
-		return true;
-#endif
-
 #if defined( _GAMECONSOLE )
 	case M2A_SERVER_BATCH:
 		{
@@ -2107,67 +2030,6 @@ bool CBaseClientState::ProcessConnectionlessPacket( netpacket_t *packet )
 	return true;
 }
 
-void CBaseClientState::OnEvent( KeyValues *pEvent )
-{
-#if ENGINE_CONNECT_VIA_MMS
-	char const *szEvent = pEvent->GetName();
-	
-	if ( !Q_stricmp( "OnNetLanConnectionlessPacket", szEvent ) )
-	{
-		if ( KeyValues *pGameDetailsServer = pEvent->FindKey( "GameDetailsServer" ) )
-		{
-			char const *szDetailsAdr = pGameDetailsServer->GetString( "ConnectServerDetailsRequest/server" );
-			if ( !m_bWaitingForServerGameDetails ||
-				 !szDetailsAdr || !*szDetailsAdr )
-				return;
-
-			int idxRemoteReconnect = -1;
-			for ( int i = 0; i < m_Remote.Count(); ++i )
-			{
-				const netadr_t &adr = m_Remote.Get( i ).m_adrRemote;
-				if ( !Q_stricmp( adr.ToString(), szDetailsAdr ) )
-				{
-					idxRemoteReconnect = i;
-					break;
-				}
-			}
-
-			if ( idxRemoteReconnect >= 0 )
-			{
-				// This is our direct connect probe response
-				m_bWaitingForServerGameDetails = false;
-				Msg( "Received game details information from %s...\n",
-					m_Remote.Get( idxRemoteReconnect ).m_szRetryAddress.String() );
-				Disconnect( false );	// disconnect the current attempt, will retry with reservation
-
-				//
-				// Prepare the settings
-				//
-				pGameDetailsServer->SetName( "settings" );
-
-				if ( KeyValues *kvLanSearch = pGameDetailsServer->FindKey( "ConnectServerDetailsRequest" ) )
-				{
-					// LanSearch is not needed for the sessions
-					pGameDetailsServer->RemoveSubKey( kvLanSearch );
-					kvLanSearch->deleteThis();
-				}
-
-				// Add the bypass lobby flag
-				KeyValues *optionsKey = pGameDetailsServer->FindKey( "options", true);
-				optionsKey->SetInt( "bypasslobby", 1 );
-
-				Disconnect( false );
-				g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues(
-					"OnEngineLevelLoadingSession", "reason", "CreateSession" ) );
-
-				g_pMatchFramework->CreateSession( pGameDetailsServer );
-			}
-
-		}
-	}
-#endif
-}
-
 void CBaseClientState::SetConnectionPassword( char const *pchCurrentPW )
 {
 	if ( !pchCurrentPW || !*pchCurrentPW )
@@ -2190,16 +2052,6 @@ void CBaseClientState::SetConnectionPassword( char const *pchCurrentPW )
 	HandleDeferredConnection();
 }
 
-void CBaseClientState::RememberIPAddressForLobby( uint64 unLobbyID, const ns_address &adrRemote )
-{
-	ConColorMsg( Color( 0, 255, 0, 255 ), "RememberIPAddressForLobby: lobby %llx from address %s\n", unLobbyID, ( cl_hideserverip.GetInt()>0 && adrRemote.IsType<netadr_t>() ) ? "<ip hidden>" : ns_address_render( adrRemote ).String() );
-
-	m_DirectConnectLobby.m_unLobbyID = unLobbyID;
-	m_DirectConnectLobby.m_adrRemote = adrRemote;
-	// Keep valid for 1 minute
-	m_DirectConnectLobby.m_flEndTime = realtime + 60.0f;
-}
-
 void CBaseClientState::HandleDeferredConnection()
 {
 	DeferredConnection_t &dc = m_DeferredConnection;
@@ -2211,44 +2063,6 @@ void CBaseClientState::HandleDeferredConnection()
 	// If we started a listen server then we should connect no matter what
 	if ( ( dc.m_chLobbyType[0] || dc.m_unLobbyID ) && !sv.IsActive() )
 	{
-#if ENGINE_CONNECT_VIA_MMS
-		if ( dc.m_unLobbyID )
-		{
-			IMatchSession *pMatchSession = g_pMatchFramework->GetMatchSession();
-			KeyValues *pSessionSysData = pMatchSession ? pMatchSession->GetSessionSystemData() : NULL;
-			uint64 xuidSessionReservation = pSessionSysData ? pSessionSysData->GetUint64( "xuidReserve" ) : 0ull;
-			if ( dc.m_bOfficialValveServer || ( xuidSessionReservation == dc.m_unLobbyID ) )	// Force the connection to official server, they aren't direct-connectable otherwise
-			{
-				SendConnectPacket ( dc.m_adrServerAddress, dc.m_nChallenge, dc.m_nAuthprotocol, dc.m_unGSSteamID, dc.m_bGSSecure );
-			}
-			else
-			{
-				KeyValues *pSettings = new KeyValues( "settings" );
-				KeyValues::AutoDelete autodelete( pSettings );
-				pSettings->SetString( "system/network", "LIVE" );
-				pSettings->SetString( "options/action", "joinsession" );
-				pSettings->SetUint64( "options/sessionid", dc.m_unLobbyID );
-				pSettings->SetBool( "options/dcFriendsRed", dc.m_bDCFriendsReqd );
-				if ( !dc.m_bOfficialValveServer )
-					pSettings->SetInt( "game/hosted", 1 );
-				pSettings->SetString( "options/server", dc.m_bOfficialValveServer ? "official" : "dedicated" );
-
-				Disconnect( true );
-				g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues(
-					"OnEngineLevelLoadingSession", "reason", "MatchSession" ) );
-				g_pMatchFramework->MatchSession( pSettings );
-			}
-		}
-		else
-		{
-			// Server has no lobby but needs one, we need to enter through the UI.
-			Msg( "Retrying connection to %s, server requires lobby reservation but is unreserved.\n", dc.m_adrServerAddress.ToString() );
-
-			// Prevent resending the challenges to the server
-			m_bWaitingForServerGameDetails = true;
-			ResendGameDetailsRequest( dc.m_adrServerAddress );
-		}
-#else
 		bool bCanSendConnectPacketRightNow = false;
 		
 		// Always allow to connect if we have a reservation in m_nServerReservationCookie
@@ -2294,34 +2108,10 @@ void CBaseClientState::HandleDeferredConnection()
 		// Otherwise we require that client obtained a GS cookie from GC
 		// which allows GC to deny connections to blacklisted game servers
 		//
-		uint64 uiReservationCookie = 0ull;
-		{
-			KeyValues *kvCreateSession = new KeyValues( "OnEngineLevelLoadingSession" );
-			kvCreateSession->SetString( "reason", "CreateSession" );
-			kvCreateSession->SetString( "adr", ns_address_render( dc.m_adrServerAddress ).String() );
-			kvCreateSession->SetUint64( "gsid", dc.m_unGSSteamID );
-			kvCreateSession->SetPtr( "ptr", &uiReservationCookie );
-			g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( kvCreateSession );
-		}
-
-		//lwss - commented out so we can connect even without GC reservation.
-		//if ( !uiReservationCookie )
-		//{
-		//	Disconnect( true );	// disconnect the current attempt, will retry with GC reservation
-		//	{
-		//		KeyValues *kvCreateSession = new KeyValues( "OnEngineLevelLoadingSession" );
-		//		kvCreateSession->SetString( "reason", "CreateSession" );
-		//		kvCreateSession->SetString( "adr", ns_address_render( dc.m_adrServerAddress ).String() );
-		//		kvCreateSession->SetUint64( "gsid", dc.m_unGSSteamID );
-		//		// NO PTR HERE, FORCE COOKIE: kvCreateSession->SetPtr( "ptr", &uiReservationCookie );
-		//		g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( kvCreateSession );
-		//	}
-		//}
-		//else
+		//lwss - connect even without GC reservation.
         {
             SendConnectPacket( dc.m_adrServerAddress, dc.m_nChallenge, dc.m_nAuthprotocol, dc.m_unGSSteamID, dc.m_bGSSecure );
         }
-#endif
 	}
 	else
 #endif
@@ -2871,11 +2661,6 @@ bool CBaseClientState::SVCMsg_ServerInfo( const CSVCMsg_ServerInfo& msg )
 		// this can occur with slighty different versisons
 		Warning( "***String table CRC mismatch, may need to rebuild bsp if model oddities occur!\n" );
 	}
-
-	// Client needs an opportunity to write all profile information
-	g_pMatchFramework->GetEventsSubscription()->BroadcastEvent( new KeyValues(
-		"OnProfilesWriteOpportunity", "reason", "checkpoint"
-		) );
 	}
 
 	COM_TimestampedLog( "CBaseClient::ProcessServerInfo(done)" );
@@ -3442,23 +3227,6 @@ int CBaseClientState::GetViewEntity()
 }
 
 
-bool CBaseClientState::ShouldUseDirectConnectAddress( const CAddressList &list ) const
-{
-	// Expired?
-	if ( realtime > m_DirectConnectLobby.m_flEndTime )
-		return false;
-	// No server IP?
-	if ( m_DirectConnectLobby.m_adrRemote.IsType<netadr_t>() && !m_DirectConnectLobby.m_adrRemote.AsType<netadr_t>().GetIPHostByteOrder() )
-		return false;
-	// Either joining unreserved server or same lobby ID
-	if ( m_DirectConnectLobby.m_unLobbyID != 0ull && m_DirectConnectLobby.m_unLobbyID != m_nServerReservationCookie )
-		return false;
-	// Already in list
-	if ( list.IsAddressInList( m_DirectConnectLobby.m_adrRemote ) )											
-		return false;
-	return true;
-}
-
 uint64 CBaseClientState::CAsyncOperation_ReserveServer::GetResult() {
 	if ( m_eState != AOS_SUCCEEDED )
 		return 0;
@@ -3505,12 +3273,6 @@ void CBaseClientState::ReserveServer( const ns_address &netAdrPublic, const ns_a
 
 	if ( !netAdrPrivate.IsNull() )	// if we have a valid private address specified
 		m_netadrReserveServer.AddRemote( ns_address_render( netAdrPrivate ).String(), "private" );
-
-	if ( ShouldUseDirectConnectAddress( m_netadrReserveServer ) )
-	{
-		ConColorMsg( Color( 0, 255, 0, 255 ), "Adding direct connect address to reservation %s\n", ns_address_render( m_DirectConnectLobby.m_adrRemote ).String() );
-		m_netadrReserveServer.AddRemote( ns_address_render( m_DirectConnectLobby.m_adrRemote ).String(), "direct" );
-	}
 
 	// send the reservation message
 	SendReserveServerMsg();

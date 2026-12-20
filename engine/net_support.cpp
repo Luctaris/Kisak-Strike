@@ -250,14 +250,6 @@ bool CNetSupportImpl::ServerPing( const ns_address &netAdrPublic,
 #endif
 }
 
-// When client event is fired
-void CNetSupportImpl::OnMatchEvent( KeyValues *pEvent )
-{
-#ifndef DEDICATED
-	GetBaseLocalClient().OnEvent( pEvent );
-#endif
-}
-
 void CNetSupportImpl::ProcessSocket( int sock, IConnectionlessPacketHandler * pHandler )
 {
 	NET_ProcessSocket( sock, pHandler );

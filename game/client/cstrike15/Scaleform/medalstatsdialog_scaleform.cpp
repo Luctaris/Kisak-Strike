@@ -819,10 +819,9 @@ void CCreateMedalStatsDialogScaleform::PopulateOverallStats()
 	const char	*playerName = "Player";
 	{
 		SF_FORCE_SPLITSCREEN_PLAYER_GUARD( m_iPlayerSlot );
-		IPlayerLocal *pProfile = g_pMatchFramework->GetMatchSystem()->GetPlayerManager()->GetLocalPlayer( XBX_GetUserId( m_iPlayerSlot ) );
-		if ( pProfile )
+		if ( steamapicontext->SteamFriends() )
 		{
-			playerName = pProfile->GetName();
+			playerName = steamapicontext->SteamFriends()->GetPersonaName();
 		}
 		userSlot = m_iPlayerSlot;
 	}

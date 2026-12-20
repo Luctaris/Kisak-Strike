@@ -93,6 +93,7 @@
 #include "GameStats.h"
 #include "ixboxsystem.h"
 #include "matchmaking/imatchframework.h"
+#include "engine/inetsupport.h"
 #include "querycache.h"
 #include "particle_parse.h"
 #include "steam/steam_gameserver.h"
@@ -118,7 +119,6 @@
 
 #ifdef INFESTED_DLL
 #include "missionchooser/iasw_mission_chooser.h"
-#include "matchmaking/swarm/imatchext_swarm.h"
 #endif
 
 #ifdef CSTRIKE_DLL // BOTPORT: TODO: move these ifdefs out
@@ -227,6 +227,7 @@ IGameUIFuncs *gameuifuncs = NULL;
 IXboxSystem *xboxsystem = NULL;	// Xbox 360 only
 IScriptManager *scriptmanager = NULL;
 IBlackBox *blackboxrecorder = NULL;
+INetSupport *g_pNetSupport = NULL;
 
 #ifdef INFESTED_DLL
 IASW_Mission_Chooser *missionchooser = NULL;
@@ -820,9 +821,8 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
 
 	if ( !g_pMatchFramework )
 		return false;
-	if ( IMatchExtensions *pIMatchExtensions = g_pMatchFramework->GetMatchExtensions() )
-		pIMatchExtensions->RegisterExtensionInterface(
-			INTERFACEVERSION_SERVERGAMEDLL, static_cast< IServerGameDLL * >( this ) );
+	if ( ( g_pNetSupport = ( INetSupport * )appSystemFactory( INETSUPPORT_VERSION_STRING, NULL ) ) == NULL )
+		return false;
 
 	COM_TimestampedLog( "Factories - Finish" );
 
@@ -3821,14 +3821,6 @@ void CServerGameClients::ClientCommandKeyValues( edict_t *pEntity, KeyValues *pK
 		return;
 
 	g_pGameRules->ClientCommandKeyValues( pEntity, pKeyValues );
-
-	char const *szCommand = pKeyValues->GetName();
-	if ( FStrEq( szCommand, "OnPlayerAward" ) )
-	{
-		// Player received an award
-		// On server, send to all connected clients
-		UTIL_SendClientCommandKVToPlayer( pKeyValues->MakeCopy() );
-	}
 }
 
 // Server override for supplied client name (implemented in cs_gameinterface)
