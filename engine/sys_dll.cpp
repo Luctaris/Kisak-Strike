@@ -17,6 +17,8 @@
 #if defined(LINUX)
 #include <unistd.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <link.h>
 #include "SDL.h"
 #endif
 
@@ -1729,4 +1731,137 @@ static void errorcallstacks_length_callback( IConVar *var, const char *pOldValue
 ConVar errorcallstacks_length( "errorcallstacks_length", "20", FCVAR_DEVELOPMENTONLY, "Length of automatic error callstacks", errorcallstacks_length_callback );
 #endif //#if defined( ENABLE_RUNTIME_STACK_TRANSLATION )
 
+//-----------------------------------------------------------------------------
+// module_print: list the shared libraries loaded in the process
+//-----------------------------------------------------------------------------
+#if defined( LINUX )
+struct ModulePrintContext_t
+{
+	const char *pType;		// only list modules of this type, NULL for all
+	const char *pFilter;	// only list modules with this in their path, NULL for all
+	char szExePath[PATH_MAX];
+	char szGameDir[PATH_MAX];	// the folder of the executable, with a slash at the end
+	int nIndex;
+	int nShown;
+};
 
+// If the file is in the game's folder, writes its path as ./path and returns true. The
+// folder is resolved first, because it can be relative or go through a symbolic link.
+static bool GetPathInGameDir( const char *pPath, const char *pGameDir, char *pOut, int nOutSize )
+{
+	char szDir[PATH_MAX], szRealDir[PATH_MAX], szRealPath[PATH_MAX];
+	V_strcpy_safe( szDir, pPath );
+	char *pSlash = V_strrchr( szDir, '/' );
+	if ( !pSlash || !pGameDir[0] )
+		return false;
+
+	*pSlash = '\0';
+	if ( !realpath( szDir, szRealDir ) )
+		return false;
+
+	V_sprintf_safe( szRealPath, "%s/%s", szRealDir, pSlash + 1 );
+	const char *pLocal = StringAfterPrefixCaseSensitive( szRealPath, pGameDir );
+	if ( !pLocal )
+		return false;
+
+	V_snprintf( pOut, nOutSize, "./%s", pLocal );
+	return true;
+}
+
+// Is this a library of the operating system? Everything else belongs to the game:
+// its modules, and the libraries that are built with it.
+static bool IsSystemModule( const char *pPath )
+{
+	// linux-vdso.so.1 comes from the kernel and isn't a file
+	if ( !V_strstr( pPath, "/" ) )
+		return true;
+
+	static const char *s_pSystemDirs[] = { "/usr/", "/lib/", "/lib32/", "/lib64/" };
+	for ( int i = 0; i < ARRAYSIZE( s_pSystemDirs ); i++ )
+	{
+		if ( StringHasPrefixCaseSensitive( pPath, s_pSystemDirs[i] ) )
+			return true;
+	}
+	return false;
+}
+
+static int ModulePrintCallback( struct dl_phdr_info *info, size_t size, void *data )
+{
+	ModulePrintContext_t *pCtx = ( ModulePrintContext_t * )data;
+	const int nIndex = pCtx->nIndex++;
+
+	// The first entry is the executable itself and has no name
+	const char *pName = info->dlpi_name;
+	if ( !pName || !pName[0] )
+		pName = pCtx->szExePath;
+
+	// The game could be installed somewhere in /usr, so look in its folder first
+	char szLocalPath[PATH_MAX];
+	bool bSystem = false;
+	if ( GetPathInGameDir( pName, pCtx->szGameDir, szLocalPath, sizeof( szLocalPath ) ) )
+		pName = szLocalPath;
+	else
+		bSystem = IsSystemModule( pName );
+
+	const char *pType = bSystem ? "sys" : "app";
+	if ( pCtx->pType && V_strcmp( pType, pCtx->pType ) != 0 )
+		return 0;
+	if ( pCtx->pFilter && !V_stristr( pName, pCtx->pFilter ) )
+		return 0;
+
+	// Extent of the loadable segments
+	ElfW(Addr) lo = ~( ElfW(Addr) )0, hi = 0;
+	for ( int i = 0; i < info->dlpi_phnum; i++ )
+	{
+		const ElfW(Phdr) &ph = info->dlpi_phdr[i];
+		if ( ph.p_type != PT_LOAD )
+			continue;
+		if ( ph.p_vaddr < lo ) lo = ph.p_vaddr;
+		if ( ph.p_vaddr + ph.p_memsz > hi ) hi = ph.p_vaddr + ph.p_memsz;
+	}
+	if ( hi < lo )
+		lo = hi = 0;
+
+	ConMsg( "%3d  %-4s  0x%012llx  %12llu  %s\n", nIndex, pType,
+		( unsigned long long )( info->dlpi_addr + lo ), ( unsigned long long )( hi - lo ), pName );
+	pCtx->nShown++;
+	return 0;
+}
+#endif
+
+CON_COMMAND( module_print, "module_print [app | sys | name] : lists the shared libraries loaded in the process (index, type, base address, size in bytes, path); 'app' lists only the game's own modules and 'sys' only libraries of the operating system; anything else is searched for in the paths, case-insensitive; paths starting with ./ are in the game's folder" )
+{
+#if defined( LINUX )
+	ModulePrintContext_t ctx;
+	ctx.pType = NULL;
+	ctx.pFilter = NULL;
+	if ( args.ArgC() > 1 && args[1][0] )
+	{
+		if ( !V_stricmp( args[1], "app" ) )
+			ctx.pType = "app";
+		else if ( !V_stricmp( args[1], "sys" ) )
+			ctx.pType = "sys";
+		else
+			ctx.pFilter = args[1];
+	}
+	ctx.nIndex = 0;
+	ctx.nShown = 0;
+
+	ssize_t len = readlink( "/proc/self/exe", ctx.szExePath, sizeof( ctx.szExePath ) - 1 );
+	ctx.szExePath[ len > 0 ? len : 0 ] = '\0';
+	V_strcpy_safe( ctx.szGameDir, ctx.szExePath );
+	if ( char *pSlash = V_strrchr( ctx.szGameDir, '/' ) )
+		pSlash[1] = '\0';
+
+	ConMsg( "%3s  %-4s  %-14s  %12s  %s\n", "#", "type", "base", "size", "path" );
+	dl_iterate_phdr( ModulePrintCallback, &ctx );
+	if ( ctx.pType )
+		ConMsg( "\n%d of %d modules have the type \"%s\"\n", ctx.nShown, ctx.nIndex, ctx.pType );
+	else if ( ctx.pFilter )
+		ConMsg( "\n%d of %d modules match \"%s\"\n", ctx.nShown, ctx.nIndex, ctx.pFilter );
+	else
+		ConMsg( "\n%d modules\n", ctx.nIndex );
+#else
+	ConMsg( "module_print is only implemented on Linux.\n" );
+#endif
+}
