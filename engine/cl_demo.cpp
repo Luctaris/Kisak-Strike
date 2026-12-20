@@ -3464,6 +3464,12 @@ void SetPlaybackParametersLockFirstPersonAccountID( uint32 nAccountID )
 }
 
 
+static bool IsSteamIDArg( const char *pszArg )
+{
+	// numbers only, or the form that the status command shows
+	return StringHasPrefixCaseSensitive( pszArg, "STEAM_" ) || ( pszArg[0] && !pszArg[ strspn( pszArg, "0123456789" ) ] );
+}
+
 void CL_PlayDemo_f( const CCommand &passed_args )
 {
 	demoplayer->StopPlayback();
@@ -3512,10 +3518,10 @@ void CL_PlayDemo_f( const CCommand &passed_args )
 	}
 
 	// then check the last (or next to last if last was lowlights) to get the steam ID
-	// steam IDs  are numbers only, we just check for digits in all of it
+	// the first arg is always the name of the demo, even if it looks like a steam ID
 	int nSteamIDArg = nEndNameArg;
 
-	bool bSteamID_self = !V_strcmp( args[ nSteamIDArg ], "self" );
+	bool bSteamID_self = nSteamIDArg > 1 && !V_strcmp( args[ nSteamIDArg ], "self" );
 
 	if ( bSteamID_self )
 	{
@@ -3523,13 +3529,9 @@ void CL_PlayDemo_f( const CCommand &passed_args )
 	}
 	else
 	{
-		for ( int i = 0; i < V_strlen( args[ nSteamIDArg ] ); i++ )
+		if ( nSteamIDArg < 2 || !IsSteamIDArg( args[ nSteamIDArg ] ) )
 		{
-			if ( !V_isdigit( args[ nSteamIDArg ][ 0 ] ) )
-			{
-				nSteamIDArg = -1;
-				break;
-			}
+			nSteamIDArg = -1;
 		}
 		if ( nSteamIDArg != -1 )
 		{
@@ -3596,7 +3598,7 @@ void CL_PlayDemo_f( const CCommand &passed_args )
 			}
 			else
 			{
-				ConMsg( "Cannot obtain user id\n" );
+				ConMsg( "Cannot obtain user id. Use the SteamID that status showed in the match: playdemo <demoname> <steamid>\n" );
 				return;
 			}
 		}

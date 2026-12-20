@@ -35,7 +35,7 @@
 // Convars
 //
 ConVar sv_workshop_allow_other_maps( "sv_workshop_allow_other_maps", "1", FCVAR_RELEASE, "When hosting a workshop collection, users can play other workshop map on this server when it is empty and then mapcycle into this server collection." );
-static ConVar tv_allow_camera_man_steamid( "tv_allow_camera_man_steamid", "", FCVAR_RELEASE, "Allows tournament production cameraman to run csgo.exe -interactivecaster on SteamID 7650123456XXX and be the camera man." );
+static ConVar tv_allow_camera_man_steamid( "tv_allow_camera_man_steamid", "", FCVAR_RELEASE, "Allows tournament production cameraman to run csgo.exe -interactivecaster on this SteamID (STEAM_1:0:1234XXX or 7650123456XXX) and be the camera man." );
 
 // #define SVGC_RESERVATION_DEBUG 1
 
@@ -202,11 +202,11 @@ bool AddAccountToActiveCasters( const CSteamID &steamID )
 				if ( steamapicontext->SteamUser() && steamapicontext->SteamFriends() )
 				{
 					const char *pszName = steamapicontext->SteamFriends()->GetFriendPersonaName( steamID );
-					ConMsg( "Adding %s (ID:%d) to active caster list!\n", pszName, steamID.GetAccountID() );
+					ConMsg( "Adding %s (ID:%u) to active caster list!\n", pszName, steamID.GetAccountID() );
 				}
 				else
 				{
-					ConMsg( "Adding ID:%d to active caster list!\n", steamID.GetAccountID() );
+					ConMsg( "Adding ID:%u to active caster list!\n", steamID.GetAccountID() );
 				}
 				break;
 			}
@@ -240,7 +240,7 @@ bool CServerGameDLL::ValidateAndAddActiveCaster( const CSteamID &steamID )
 	}
 	if ( tv_allow_camera_man_steamid.GetString()[0] && engine->IsDedicatedServer() )
 	{
-		CSteamID steamidCameraMan( V_atoui64( tv_allow_camera_man_steamid.GetString() ) );
+		CSteamID steamidCameraMan( tv_allow_camera_man_steamid.GetString(), k_EUniversePublic );
 		if ( steamidCameraMan.IsValid() && steamidCameraMan.BIndividualAccount() && steamidCameraMan.GetAccountID() &&
 			( steamidCameraMan.GetAccountID() == steamID.GetAccountID() ) )
 		{

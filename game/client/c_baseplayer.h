@@ -356,6 +356,7 @@ public:
 	virtual bool				Simulate();
 
 	virtual bool				ShouldInterpolate();
+	virtual void				MoveToLastReceivedPosition( bool force = false ) OVERRIDE;
 
 	virtual bool				ShouldDraw();
 	virtual int					DrawModel( int flags, const RenderableInstance_t &instance );

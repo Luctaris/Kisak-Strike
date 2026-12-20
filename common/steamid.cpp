@@ -47,6 +47,17 @@ void CSteamID::SetFromString( const char *pchSteamID, EUniverse eDefaultUniverse
 	// we need eUniverse to be the size of an int.
 	COMPILE_TIME_ASSERT( sizeof(eUniverse) == sizeof(int) );
 	EAccountType eAccountType = k_EAccountTypeIndividual;
+
+	// The form that the status command shows: STEAM_1:y:z
+	uint nLowBit = 0, nHighBits = 0;
+	if ( sscanf( pchSteamID, "STEAM_%*u:%u:%u", &nLowBit, &nHighBits ) == 2 )
+	{
+		if ( eUniverse == k_EUniverseInvalid )
+			eUniverse = k_EUniversePublic;
+		InstancedSet( nHighBits * 2 + nLowBit, nInstance, eUniverse, eAccountType );
+		return;
+	}
+
 	if ( *pchSteamID == '[' )
 		pchSteamID++;
 

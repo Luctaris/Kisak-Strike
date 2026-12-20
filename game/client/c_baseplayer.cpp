@@ -1034,7 +1034,7 @@ void C_BasePlayer::ClientThink()
 			else
 			{
 				char szCmd[ 64 ];
-				Q_snprintf( szCmd, sizeof( szCmd ), "spec_player_by_accountid %s\n", spec_lock_to_accountid.GetString() );
+				Q_snprintf( szCmd, sizeof( szCmd ), "spec_player_by_accountid \"%s\"\n", spec_lock_to_accountid.GetString() );
 				engine->ServerCmd( szCmd );
 
 				Q_snprintf( szCmd, sizeof( szCmd ), "spec_mode %i\n", OBS_MODE_IN_EYE );
@@ -1887,6 +1887,16 @@ void C_BasePlayer::OverrideView( CViewSetup *pSetup )
 bool C_BasePlayer::IsCameraMan() const 
 { 
 	return IsActiveCameraMan(); //( HLTVCamera() && ( HLTVCamera()->GetCameraMan() == this ) );
+}
+
+void C_BasePlayer::MoveToLastReceivedPosition( bool force )
+{
+	// Dying sets m_bClientSideRagdoll until the next spawn, which holds the player where they died.
+	// GOTV viewers look through a cameraman's position, so it has to keep up.
+	if ( IsActiveCameraMan() && GetObserverMode() > OBS_MODE_FREEZECAM )
+		force = true;
+
+	BaseClass::MoveToLastReceivedPosition( force );
 }
 
 bool C_BasePlayer::ShouldInterpolate()
@@ -3730,6 +3740,23 @@ bool C_BasePlayer::ShouldRegenerateOriginFromCellBits() const
 //-----------------------------------------------------------------------------
 bool C_BasePlayer::GetSteamID( CSteamID *pID )
 {
+	player_info_t pi;
+	if ( engine->GetPlayerInfo( entindex(), &pi ) )
+	{
+		*pID = CSteamID( pi.xuid );
+		if ( pID->GetEAccountType() == k_EAccountTypeIndividual )
+		{
+			pID->SetAccountInstance( 1 );
+			return true;
+		}
+
+		if ( pi.friendsID )
+		{
+			pID->InstancedSet( pi.friendsID, 1, k_EUniversePublic, k_EAccountTypeIndividual );
+			return true;
+		}
+	}
+
 	return false;
 }
 

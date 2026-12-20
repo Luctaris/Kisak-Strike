@@ -17312,10 +17312,10 @@ void CCSGameRules::RecvProxy_TournamentActiveCasterAccounts( const CRecvProxyDat
 	RecvProxy_Int32ToInt32( pData, pStruct, pOut );
 
 	// set convars here
-	if ( spec_autodirector_cameraman.GetInt() == -1 && CSGameRules() && CSGameRules()->m_arrTournamentActiveCasterAccounts[ 0 ] != 0 )
+	if ( !V_strcmp( spec_autodirector_cameraman.GetString(), "-1" ) && CSGameRules() && CSGameRules()->m_arrTournamentActiveCasterAccounts[ 0 ] != 0 )
 	{
 		int casterID = ( int ) ( CSGameRules()->m_arrTournamentActiveCasterAccounts[ 0 ] );
-		spec_autodirector_cameraman.SetValue( casterID );
+		spec_autodirector_cameraman.SetValue( CFmtStr( "%u", casterID ).Access() );
 		spec_cameraman_ui.SetValue( casterID );
 		spec_cameraman_xray.SetValue( casterID );
 		engine->SetVoiceCasterID( CSGameRules()->m_arrTournamentActiveCasterAccounts[ 0 ] );

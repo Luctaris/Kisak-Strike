@@ -1530,7 +1530,7 @@ public:
 	void CreateModelInstance();
 
 	// Sets the origin + angles to match the last position received
-	void MoveToLastReceivedPosition( bool force = false );
+	virtual void MoveToLastReceivedPosition( bool force = false );
 
 	bool IsAutoaimTarget( void ) const;
 

@@ -31,6 +31,7 @@ extern IVEngineClient *engineClient;
 #endif
 
 #include "steam/steam_api.h"
+#include "tier1/fmtstr.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -130,7 +131,7 @@ void VoiceEnableCallback( IConVar *var, const char *pOldValue, float flOldValue 
 
 ConVar voice_system_enable( "voice_system_enable", "1", FCVAR_ARCHIVE, "Toggle voice system.", VoiceEnableCallback );		// Globally enable or disable voice system.
 ConVar voice_enable( "voice_enable", "1", FCVAR_ARCHIVE, "Toggle voice transmit and receive." );
-ConVar voice_caster_enable( "voice_caster_enable", "0", FCVAR_ARCHIVE, "Toggle voice transmit and receive for casters. 0 = no caster, account number of caster to enable." );
+ConVar voice_caster_enable( "voice_caster_enable", "0", FCVAR_ARCHIVE, "Toggle voice transmit and receive for casters. 0 = no caster, SteamID or account ID of the caster to enable." );
 ConVar voice_threshold( "voice_threshold", "4000", FCVAR_ARCHIVE | FCVAR_CLIENTDLL );
 
 // Have it force your mixer control settings so waveIn comes from the microphone. 
@@ -599,12 +600,12 @@ bool Voice_Enabled( void )
 
 bool Voice_CasterEnabled( uint32 uCasterAccountID )
 {
-	return ( uCasterAccountID == ( uint32 )( voice_caster_enable.GetInt() ) );
+	return ( uCasterAccountID == CSteamID( voice_caster_enable.GetString(), k_EUniversePublic ).GetAccountID() );
 }
 
 void Voice_SetCaster( uint32 uCasterAccountID )
 {
-	voice_caster_enable.SetValue( ( int )( uCasterAccountID ) );
+	voice_caster_enable.SetValue( CFmtStr( "%u", uCasterAccountID ).Access() );
 }
 
 bool Voice_SystemEnabled( void )

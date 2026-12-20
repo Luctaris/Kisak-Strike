@@ -42,13 +42,17 @@ static void Spec_Autodirector_Cameraman_Callback( IConVar *pConVar, const char *
 {
 	if ( HLTVCamera() && HLTVCamera()->AutoDirectorState() != C_HLTVCamera::AUTODIRECTOR_OFF )
 	{
+		// let go of the current cameraman, or they stay when the new value doesn't match anybody
+		if ( HLTVCamera()->GetCameraMan() )
+			HLTVCamera()->SetAutoDirector( C_HLTVCamera::AUTODIRECTOR_OFF );
+
 		HLTVCamera()->SetAutoDirector(C_HLTVCamera::AUTODIRECTOR_ON);
 	}
 }
 
 ConVar spec_autodirector( "spec_autodirector", "1", FCVAR_CLIENTDLL | FCVAR_CLIENTCMD_CAN_EXECUTE, "Auto-director chooses best view modes while spectating" );
 ConVar spec_autodirector_pausetime( "spec_autodirector_pausetime", "10", FCVAR_CLIENTDLL | FCVAR_CLIENTCMD_CAN_EXECUTE, "Auto-director will pause for this long if a player is selected." );
-ConVar spec_autodirector_cameraman( "spec_autodirector_cameraman", "-1", FCVAR_CLIENTDLL | FCVAR_CLIENTCMD_CAN_EXECUTE, "Cameraman account ID. If a cameraman is active then use them when spectating and autodirector is active, 0 = no caster", Spec_Autodirector_Cameraman_Callback );
+ConVar spec_autodirector_cameraman( "spec_autodirector_cameraman", "-1", FCVAR_CLIENTDLL | FCVAR_CLIENTCMD_CAN_EXECUTE, "SteamID or account ID of the cameraman. If a cameraman is active then use them when spectating and autodirector is active, 0 = no caster, -1 = the first one the server reports", Spec_Autodirector_Cameraman_Callback );
 ConVar spec_overwatch_skip_idle_ticks( "spec_overwatch_skip_idle_ticks", "10", FCVAR_CLIENTDLL | FCVAR_CLIENTCMD_CAN_EXECUTE, "Auto-director in overwatch mode will be skipping ticks when no subject observations are played." );
 
 extern ConVar view_recoil_tracking;
@@ -1717,7 +1721,10 @@ bool C_HLTVCamera::IsPVSLocked()
 void C_HLTVCamera::SetAutoDirector( AutodirectorState_t eState )
 {
 	//m_iCameraMan = 0;
-	if ( eState != AUTODIRECTOR_OFF && spec_autodirector_cameraman.GetInt() > 0 )
+	// Not GetInt(), because half of the account IDs don't fit into an int
+	const char *pszCameraMan = spec_autodirector_cameraman.GetString();
+	const uint32 unCameraMan = V_strcmp( pszCameraMan, "-1" ) ? CSteamID( pszCameraMan, k_EUniversePublic ).GetAccountID() : 0;
+	if ( eState != AUTODIRECTOR_OFF && unCameraMan )
 	{
 		// find a cameraman and set m_iCameraMan
 		for ( int i = 1; i <= MAX_PLAYERS; i++ )
@@ -1727,7 +1734,7 @@ void C_HLTVCamera::SetAutoDirector( AutodirectorState_t eState )
 			if ( pPlayer && pPlayer->GetSteamID( &compareSteamID ) )
 			{
 				// is this played the selected cameraman
-				if ( ( uint32 )( spec_autodirector_cameraman.GetInt() ) == compareSteamID.GetAccountID() )
+				if ( unCameraMan == compareSteamID.GetAccountID() )
 				{
 					// validate that they are a tournament caster
 					for ( int j = 0; j < MAX_TOURNAMENT_ACTIVE_CASTER_COUNT; j++ )
@@ -1840,12 +1847,12 @@ CON_COMMAND_F( list_active_casters, "List currently active casters.", FCVAR_CLIE
 			{
 				CSteamID steamID( CSGameRules()->m_arrTournamentActiveCasterAccounts[ i ], steamapicontext->SteamUser()->GetSteamID().GetEUniverse(), k_EAccountTypeIndividual );
 				const char *pszName = steamapicontext->SteamFriends()->GetFriendPersonaName( steamID );
-				Msg( "%d, ID: %d Name: %s  %s\n", i, CSGameRules()->m_arrTournamentActiveCasterAccounts[ i ], pszName, 
+				Msg( "%d, ID: %u Name: %s  %s\n", i, CSGameRules()->m_arrTournamentActiveCasterAccounts[ i ], pszName, 
 					 ( cameraManSteamID.GetAccountID() == CSGameRules()->m_arrTournamentActiveCasterAccounts[ i ] ) ? "*Camera Man*" : "" );
 			}
 			else
 			{
-				Msg( "%d, ID: %d  %s\n", i, CSGameRules()->m_arrTournamentActiveCasterAccounts[ i ], 
+				Msg( "%d, ID: %u  %s\n", i, CSGameRules()->m_arrTournamentActiveCasterAccounts[ i ], 
 					 ( cameraManSteamID.GetAccountID() == CSGameRules()->m_arrTournamentActiveCasterAccounts[ i ] ) ? "*Camera Man*" : "" );
 			}
 		}
