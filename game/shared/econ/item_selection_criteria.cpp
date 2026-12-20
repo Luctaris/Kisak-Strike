@@ -9,6 +9,7 @@
 #include "cbase.h"
 #include "item_selection_criteria.h"
 #include "game_item_schema.h" // TODO: Fix circular dependency
+#include "base_gcmessages.pb.h"
 
 #if defined(TF_CLIENT_DLL) || defined(TF_DLL)
 #include "tf_gcmessages.h"
@@ -20,8 +21,6 @@
 
 // copied from \common\econ_item_view.h
 #define AE_USE_SCRIPT_VALUE			9999		// Can't be -1, due to unsigned ints used on the backend
-
-using namespace GCSDK;
 
 //-----------------------------------------------------------------------------
 // Purpose: Copy Constructor

@@ -10,15 +10,12 @@
 #include "tier3/tier3.h"
 #include "econ_item_system.h"
 #include "econ_item.h"
-#include "econ_gcmessages.h"
 #include "shareddefs.h"
 #include "filesystem.h"
-#include "econ/econ_coupons.h"
 #include "econ/econ_item_view_helpers.h"
 #include "cdll_int.h"
 
 #include "cs_econ_item_string_table.h"
-#include "econ_game_account_client.h"
 
 #ifdef CLIENT_DLL
 #include <igameevents.h>
@@ -36,7 +33,6 @@
 #if defined(TF_CLIENT_DLL) || defined(TF_DLL)
 #include "tf_gcmessages.h"
 #include "tf_duel_summary.h"
-#include "econ_contribution.h"
 #include "tf_player_info.h"
 #include "econ/econ_claimcode.h"
 #endif
@@ -47,8 +43,6 @@
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-using namespace GCSDK;
 
 #ifdef _DEBUG
 ConVar item_inventory_debug( "item_inventory_debug", "0", FCVAR_REPLICATED | FCVAR_CHEAT );
@@ -67,20 +61,6 @@ extern ConVar econ_debug_loadout_ui;
 ConVar item_debug_clientacks( "item_debug_clientacks", "0", FCVAR_CLIENTDLL );
 #endif
 #endif // _DEBUG
-
-// Result codes strings for GC results.
-const char* GCResultString[8] =
-{
-	"k_EGCMsgResponseOK",			// Request succeeded
-	"k_EGCMsgResponseDenied",		// Request denied
-	"k_EGCMsgResponseServerError",	// Request failed due to a temporary server error
-	"k_EGCMsgResponseTimeout",		// Request timed out
-	"k_EGCMsgResponseInvalid",		// Request was corrupt
-	"k_EGCMsgResponseNoMatch",		// No item definition matched the request
-	"k_EGCMsgResponseUnknownError",	// Request failed with an unknown error
-	"k_EGCMsgResponseNotLoggedOn",	// Client not logged on to steam
-};
-
 
 #ifdef CLIENT_DLL
 
@@ -163,70 +143,30 @@ bool CInventoryListLess::Less( CEconItemView* const &src1, CEconItemView *const 
 //-----------------------------------------------------------------------------
 CInventoryManager::CInventoryManager( void )
 #ifdef CLIENT_DLL
-	: m_mapPersonaNamesCache( DefLessFunc( uint32 ) ),
-	  m_mapPredictedFilledSlots( DefLessFunc( uint32 ) )
+	: m_mapPredictedFilledSlots( DefLessFunc( uint32 ) )
 #endif
 {
 #ifdef CLIENT_DLL
 	m_iPredictedDiscards = 0;
-	m_bIsBatchingPositions = false;
 #endif
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CInventoryManager::RegisterPlayerInventory( CPlayerInventory *pInventory, IInventoryUpdateListener *pListener /* = NULL */, CSteamID* pSteamID )
+void CInventoryManager::RegisterPlayerInventory( CPlayerInventory *pInventory, const CSteamID &steamIDOwner )
 {
-	// If we haven't seen this inventory before, register it
-	bool bFound = false;
-	for ( int i = 0; i < m_pInventories.Count(); i++ )
+	if ( m_pInventories.Find( pInventory ) == m_pInventories.InvalidIndex() )
 	{
-		if ( m_pInventories[i].pInventory == pInventory )
-		{
-			bFound = true;
-			break;
-		}
+		m_pInventories.AddToTail( pInventory );
 	}
 
-	if ( !bFound )
+	// Make sure we don't already have somebody else's stuff on hand
+	if ( pInventory->m_OwnerID != steamIDOwner )
 	{
-		int iIdx = m_pInventories.AddToTail();
-		m_pInventories[iIdx].pInventory = pInventory;
-		m_pInventories[iIdx].pListener = pListener;
-
-		if ( pSteamID )
-		{
-			SOID_t ownerSOID = GetSOIDFromSteamID( *pSteamID );
-			pInventory->SetOwner( ownerSOID );
-		}
-
-		if ( pListener )
-		{
-			pInventory->AddListener( pListener );
-		}
-	}	
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CInventoryManager::SteamRequestInventory( CPlayerInventory *pInventory, CSteamID pSteamID, IInventoryUpdateListener *pListener )
-{
-	RegisterPlayerInventory( pInventory, pListener, &pSteamID );
-
-	pInventory->RequestInventory( pSteamID );	
-}
-
-
-//-----------------------------------------------------------------------------
-// Purpose: Called when a gameserver connects to steam.
-//-----------------------------------------------------------------------------
-void CInventoryManager::GameServerSteamAPIActivated()
-{
-#if defined(TF_DLL) && defined(GAME_DLL)
-	GameCoordinator_NotifyGameState();
-#endif
+		pInventory->SOClear();
+		pInventory->m_OwnerID = steamIDOwner;
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -236,9 +176,9 @@ CPlayerInventory *CInventoryManager::GetInventoryForAccount( uint32 iAccountID )
 {
 	FOR_EACH_VEC( m_pInventories, i )
 	{
-		CPlayerInventory* pInventory = m_pInventories[i].pInventory;
-		if ( GetSteamIDFromSOID( pInventory->GetOwner() ).GetAccountID() == iAccountID )
-			return m_pInventories[i].pInventory;
+		CPlayerInventory* pInventory = m_pInventories[i];
+		if ( pInventory->GetOwner().GetAccountID() == iAccountID )
+			return pInventory;
 	}
 	return NULL;
 }
@@ -248,14 +188,7 @@ CPlayerInventory *CInventoryManager::GetInventoryForAccount( uint32 iAccountID )
 //-----------------------------------------------------------------------------
 void CInventoryManager::DeregisterInventory( CPlayerInventory *pInventory )
 {
-	int iCount = m_pInventories.Count();
-	for ( int i = iCount-1; i >= 0; i-- )
-	{
-		if ( m_pInventories[i].pInventory == pInventory )
-		{
-			m_pInventories.Remove(i);
-		}
-	}
+	m_pInventories.FindAndRemove( pInventory );
 }
 
 
@@ -271,17 +204,6 @@ void CInventoryManager::DestroyPlayerInventoryObject( CPlayerInventory *pPlayerI
 	delete pPlayerInventory;
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CInventoryManager::UpdateLocalInventory( void )
-{
-	if ( steamapicontext->SteamUser() && GetLocalInventory() )
-	{
-		CSteamID steamID = steamapicontext->SteamUser()->GetSteamID();
-		SteamRequestInventory( GetLocalInventory(), steamID );
-	}	
-}
 #endif
 
 //-----------------------------------------------------------------------------
@@ -289,20 +211,9 @@ void CInventoryManager::UpdateLocalInventory( void )
 //-----------------------------------------------------------------------------
 bool CInventoryManager::Init( void )
 {
-	REG_SHARED_OBJECT_SUBCLASS( CEconItem );
-	REG_SHARED_OBJECT_SUBCLASS( CEconDefaultEquippedDefinitionInstanceClient );
-
 #if defined (CLIENT_DLL)
-	REG_SHARED_OBJECT_SUBCLASS( CEconGameAccountClient );
-
-	REG_SHARED_OBJECT_SUBCLASS( CEconCoupon );
-
 	// Make sure the cache directory exists
 	g_pFullFileSystem->CreateDirHierarchy( ECON_ITEM_GENERATED_ICON_DIR, "DEFAULT_WRITE_PATH" );
-#endif
-
-#if defined(GAME_DLL)
-	REG_SHARED_OBJECT_SUBCLASS( CEconPersonaDataPublic );
 #endif
 
 	return true;
@@ -317,34 +228,13 @@ void CInventoryManager::PostInit( void )
 	ItemSystem()->Init();
 }
 
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CInventoryManager::PreInitGC()
-{
-}
-
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CInventoryManager::PostInitGC()
-{
-#ifdef CLIENT_DLL
-	// The client immediately loads the local player's inventory
-	UpdateLocalInventory();
-#endif
-}
-
-
 //-----------------------------------------------------------------------------
 void CInventoryManager::Shutdown()
 {
 	int nInventoryCount = m_pInventories.Count();
 	for ( int iInventory = 0; iInventory < nInventoryCount; ++iInventory )
 	{
-		CPlayerInventory *pInventory = m_pInventories[iInventory].pInventory;
+		CPlayerInventory *pInventory = m_pInventories[iInventory];
 		if ( pInventory )
 		{
 			pInventory->SOClear();
@@ -490,64 +380,12 @@ void CInventoryManager::OnDestroyEconItemView( CEconItemView *pItemView )
 	g_InventoryItemUpdateManager.RemoveItemView( pItemView );
 }
 
-#endif
-
-
-//-----------------------------------------------------------------------------
-// Purpose: Lets the client know that we're now connected to the GC
-//-----------------------------------------------------------------------------
-#ifdef CLIENT_DLL
-void CInventoryManager::SendGCConnectedEvent( void )
-{
-	IGameEvent *event = gameeventmanager->CreateEvent( "gc_connected" );
-	if ( event )
-	{
-		gameeventmanager->FireEventClientSide( event );
-	}
-}
-#endif
- 
-#ifdef CLIENT_DLL
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 void CInventoryManager::DeleteItem( itemid_t iItemID, bool bRecycle )
 {
 	/** Removed for partner depot **/
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Delete any items we can't find static data for. This can happen when we're testing
-//			internally, and then remove an item. Shouldn't ever happen in the wild.
-//-----------------------------------------------------------------------------
-int	CInventoryManager::DeleteUnknowns( CPlayerInventory *pInventory )
-{
-	// We need to manually walk the main inventory's SOC, because unknown items won't be in the inventory
-	GCSDK::CGCClientSharedObjectCache *pSOC = pInventory->GetSOC();
-	if ( pSOC )
-	{
-		int iBadItems = 0;
-		CGCClientSharedObjectTypeCache *pTypeCache = pSOC->FindTypeCache( CEconItem::k_nTypeID );
-		if( pTypeCache )
-		{
-			for( uint32 unItem = 0; unItem < pTypeCache->GetCount(); unItem++ )
-			{
-				CEconItem *pItem = (CEconItem *)pTypeCache->GetObject( unItem );
-				if ( pItem )
-				{
-					const CEconItemDefinition *pData = ItemSystem()->GetStaticDataForItemByDefIndex( pItem->GetDefinitionIndex() );
-					if ( !pData )
-					{
-						DeleteItem( pItem->GetItemID() );
-						iBadItems++;
-					}
-				}
-			}
-		}
-		return iBadItems;
-	}		
-
-	return 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -629,15 +467,6 @@ bool CInventoryManager::SetItemBackpackPosition( CEconItemView *pItem, uint32 iP
 	return true;
 }
 
-void CInventoryManager::PredictedBackpackPosFilled( int iBackpackPos )
-{
-	int idx = m_mapPredictedFilledSlots.Find( iBackpackPos );
-	if ( m_mapPredictedFilledSlots.IsValidIndex( idx ) )
-	{
-		m_mapPredictedFilledSlots.Remove( iBackpackPos );
-	}
-}
-
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -693,21 +522,6 @@ void CInventoryManager::SortBackpackFinished( void )
 	m_bInBackpackSort = false;
 
 	GetLocalInventory()->SendInventoryUpdateEvent();
-}
-
-//-----------------------------------------------------------------------------
-void CInventoryManager::BeginBackpackPositionTransaction()
-{
-	Assert( !m_bIsBatchingPositions );
-
-	m_itemPositions.Clear();
-	m_bIsBatchingPositions = true;
-}
-
-//-----------------------------------------------------------------------------
-void CInventoryManager::EndBackpackPositionTransaction()
-{
-	/** Removed for partner depot **/
 }
 
 //-----------------------------------------------------------------------------
@@ -1145,11 +959,6 @@ CEconItemView* CInventoryManager::FindOrCreateReferenceEconItem( itemid_t ullFau
 //-----------------------------------------------------------------------------
 CPlayerInventory::CPlayerInventory( void )
 {
-	m_bGotItemsFromSteamAtLeastOnce = false;
-	m_bCurrentlySubscribedToSteam = false;
-	
-	m_pSOCache = NULL;
-	m_nTargetRecipe = -1;
 }
 
 //-----------------------------------------------------------------------------
@@ -1172,62 +981,8 @@ void CPlayerInventory::Shutdown()
 //-----------------------------------------------------------------------------
 void CPlayerInventory::SOClear()
 {
-	// Somebody registered as a listener through us, but now our Steam ID
-	// is changing?  This is bad news.
-	Assert( m_vecListeners.Count() == 0 );
-	while ( m_vecListeners.Count() > 0 )
-	{
-		RemoveListener( m_vecListeners[0] );
-	}
-
-	// If we were subscribed, we should have gotten our unsubscribe message,
-	// and that should have cleared the pointer
-	// [ when we unsubscribe we no longer remove all references, so the assert is no longer valid ]
-	// Assert( m_pSOCache == NULL);
-	m_pSOCache = NULL;
 	m_Items.Purge();
 	m_aDefaultEquippedDefinitionItems.PurgeAndDeleteElements();
-}
-
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CPlayerInventory::RequestInventory( SOID_t ID )
-{
-	// Make sure we don't already have somebody else's stuff
-	// on hand
-	if ( m_OwnerID != ID )
-		SOClear();
-
-	// Remember whose inventory we're looking at
-	m_OwnerID = ID; 
-}
-
-void CPlayerInventory::AddListener( GCSDK::ISharedObjectListener *pListener )
-{
-	Assert( m_OwnerID.IsValid() );
-	if ( m_vecListeners.Find( pListener ) >= 0 )
-	{
-		Assert( !"CPlayerInventory::AddListener - added multiple times" );
-	}
-	else
-	{
-		m_vecListeners.AddToTail( pListener );
-	}
-}
-
-
-void CPlayerInventory::RemoveListener( GCSDK::ISharedObjectListener *pListener )
-{
-	if ( m_OwnerID.IsValid() )
-	{
-		m_vecListeners.FindAndFastRemove( pListener );
-	}
-	else
-	{
-		Assert( m_vecListeners.Count() == 0 );
-	}
 }
 
 
@@ -1250,7 +1005,7 @@ bool CPlayerInventory::AddEconItem( CEconItem * pItem, bool bUpdateAckFile, bool
 	// Also insert the fact that this account owns an item of this defindex
 	CEconItemView::s_mapLookupByID.InsertOrReplace(
 			(1ull << 63)
-			| ( uint64( GetSteamIDFromSOID( GetOwner() ).GetAccountID() & 0x7FFFFFFF ) << 32 )
+			| ( uint64( GetOwner().GetAccountID() & 0x7FFFFFFF ) << 32 )
 			| pItem->GetDefinitionIndex(),
 			0ull
 		);
@@ -1291,254 +1046,6 @@ bool CPlayerInventory::AddEconItem( CEconItem * pItem, bool bUpdateAckFile, bool
 	return true;
 }
 
-bool CPlayerInventory::AddEconDefaultEquippedDefinition( CEconDefaultEquippedDefinitionInstanceClient *pDefaultEquippedDefinition )
-{
-	int nItemDef = pDefaultEquippedDefinition->Obj().item_definition();
-	int nClassID = pDefaultEquippedDefinition->Obj().class_id();
-	int nSlotID = pDefaultEquippedDefinition->Obj().slot_id();
-
-	SetDefaultEquippedDefinitionItemBySlot( nClassID, nSlotID, nItemDef );
-
-	return true;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Creates a script item and associates it with this econ item
-//-----------------------------------------------------------------------------
-void CPlayerInventory::SOCreated( const CSteamID & steamIDOwner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent )
-{
-#ifdef _DEBUG
-	//Msg("CPlayerInventory::SOCreated %s [event = %u]\n", CSteamID( owner.ID() ).Render(), eEvent );
-	Msg("CPlayerInventory::SOCreated [event = %u]\n", eEvent );
-#endif
-    GCSDK::SOID_t owner( steamIDOwner ); //lwss hack
-	if ( owner != m_OwnerID )
-		return;
-
-	// We shouldn't get these notifications unless we're subscribed, right?
-	if ( m_pSOCache == NULL)
-	{
-		Assert( m_pSOCache );
-		return;
-	}
-
-	// Don't bother unless it's an incremental notification.
-	// For mass updates, we'll do everything more efficiently in one place
-	if ( eEvent != GCSDK::eSOCacheEvent_Incremental )
-	{
-		Assert( eEvent == GCSDK::eSOCacheEvent_Subscribed || eEvent == GCSDK::eSOCacheEvent_Resubscribed || eEvent == GCSDK::eSOCacheEvent_ListenerAdded );
-		return;
-	}
-
-	if ( pObject->GetTypeID() == CEconItem::k_nTypeID )
-	{
-		CEconItem *pItem = (CEconItem *)pObject;
-		AddEconItem( pItem, true, true, true );
-		
-	}
-	else if ( pObject->GetTypeID() == CEconDefaultEquippedDefinitionInstanceClient::k_nTypeID )
-	{
-		CEconDefaultEquippedDefinitionInstanceClient *pDefaultEquippedDefinitionInstance = (CEconDefaultEquippedDefinitionInstanceClient *)pObject;
-		AddEconDefaultEquippedDefinition( pDefaultEquippedDefinitionInstance );
-	}
-	else
-	{
-		return;
-	}
-
-	SendInventoryUpdateEvent();
-}
-
-
-//-----------------------------------------------------------------------------
-// Purpose: LWSS Add - Called before an SO Update
-//-----------------------------------------------------------------------------
-void CPlayerInventory::PreSOUpdate(const CSteamID &steamIDOwner, GCSDK::ESOCacheEvent eEvent)
-{
-    /* Do Nothing by Default */
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Updates the script item associated with this econ item
-//-----------------------------------------------------------------------------
-void CPlayerInventory::SOUpdated( const CSteamID & steamIDOwner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent )
-{
-#ifdef _DEBUG
-	{
-		CSteamID steamIDOwner( owner.ID() );
-
-		static CSteamID spewSteamID;
-		static GCSDK::ESOCacheEvent spewEvent;
-		static double spewTime = 0;
-		if ( spewSteamID.IsValid() && spewSteamID == steamIDOwner && spewEvent == eEvent && Plat_FloatTime() - spewTime < 3.0f )
-		{
-			; // same event
-		}
-		else
-		{
-			spewSteamID = steamIDOwner;
-			spewEvent = eEvent;
-			spewTime = Plat_FloatTime();
-			Msg("CPlayerInventory::SOUpdated %s [event = %u]\n", steamIDOwner.Render(), eEvent );
-		}
-	}
-#endif
-    GCSDK::SOID_t owner( steamIDOwner ); //lwss hack
-	if ( owner != m_OwnerID )
-		return;
-
-	// We shouldn't get these notifications unless we're subscribed, right?
-	if ( m_pSOCache == NULL)
-	{
-		Assert( m_pSOCache );
-		return;
-	}
-
-	// Don't bother unless it's an incremental notification.
-	// For mass updates, we'll do everything more efficiently in one place
-	if ( eEvent != GCSDK::eSOCacheEvent_Incremental )
-	{
-		Assert( eEvent == GCSDK::eSOCacheEvent_Subscribed || eEvent == GCSDK::eSOCacheEvent_Resubscribed );
-		return;
-	}
-
-
-	bool bChanged = false;
-
-	switch ( pObject->GetTypeID() )
-	{
-	case CEconItem::k_nTypeID:
-	{
-		CEconItem *pEconItem = (CEconItem *)pObject;
-
-		CEconItemView *pScriptItem = GetInventoryItemByItemID( pEconItem->GetItemID() );
-		if ( pScriptItem )
-		{
-			if ( FilloutItemFromEconItem( pScriptItem, pEconItem ) )
-			{
-				ItemHasBeenUpdated( pScriptItem, false, false, k_EInventoryItemUpdated );
-			}
-
-			bChanged = true;
-		}
-		else
-		{
-			// The item isn't in this inventory right now. But it may need to be 
-			// after the update, so try adding it and see if the inventory wants it.
-			bChanged = AddEconItem( pEconItem, false, false, false );
-		}
-	}
-	break;
-	case CEconDefaultEquippedDefinitionInstanceClient::k_nTypeID:
-	{
-		CEconDefaultEquippedDefinitionInstanceClient *pDefaultEquippedDefinitionInstance = (CEconDefaultEquippedDefinitionInstanceClient *)pObject;
-		SetDefaultEquippedDefinitionItemBySlot( pDefaultEquippedDefinitionInstance->Obj().class_id(), 
-												pDefaultEquippedDefinitionInstance->Obj().slot_id(), 
-												pDefaultEquippedDefinitionInstance->Obj().item_definition() );
-
-		DefaultEquippedDefinitionHasBeenUpdated( pDefaultEquippedDefinitionInstance );
-
-#ifdef CLIENT_DLL
-		if ( econ_debug_loadout_ui.GetBool() )
-		{
-			const CEconItemDefinition *pDef = GetItemSchema()->GetItemDefinition( pDefaultEquippedDefinitionInstance->Obj().item_definition() );
-			if ( pDef )
-			{
-				ConColorMsg( Color( 205, 0, 205, 255 ), "LOADOUT GC UPDATE BaseItem \"%s\" to slot: %i\n", pDef->GetDefinitionName(), pDefaultEquippedDefinitionInstance->Obj().slot_id() );
-			}
-		}
-#endif
-#ifdef GAME_DLL
-		bChanged = true;
-#endif
-	}
-	break;
-	case CEconPersonaDataPublic::k_nTypeID:
-	{
-#ifdef GAME_DLL
-		bChanged = true;
-#endif
-	}
-	break;
-	}
-
-	if ( bChanged )
-	{
-#ifdef CLIENT_DLL
-		// Client doesn't update inventory while items are moving in a backpack sort. Does it once at the sort end instead.
-		if ( !InventoryManager()->IsInBackpackSort() )
-#endif
-		{
-			SendInventoryUpdateEvent();
-		}
-#ifdef _DEBUG
-		if ( item_inventory_debug.GetBool() )
-		{
-			DumpInventoryToConsole( true );
-		}
-#endif
-	}
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: LWSS Add - Called After an SO Update
-//-----------------------------------------------------------------------------
-void CPlayerInventory::PostSOUpdate(const CSteamID &steamIDOwner, GCSDK::ESOCacheEvent eEvent)
-{
-    /* Do Nothing by Default */
-}
-//-----------------------------------------------------------------------------
-// Purpose: Removes the script item associated with this econ item
-//-----------------------------------------------------------------------------
-void CPlayerInventory::SODestroyed( const CSteamID & steamIDOwner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent )
-{
-#ifdef _DEBUG
-	//Msg("CPlayerInventory::SODestroyed %s [event = %u]\n", CSteamID( owner.ID() ).Render(), eEvent );
-	Msg("CPlayerInventory::SODestroyed [event = %u]\n", eEvent );
-#endif
-    GCSDK::SOID_t owner( steamIDOwner ); //lwss hack
-
-	if( pObject->GetTypeID() != CEconItem::k_nTypeID )
-		return;
-	if ( owner != m_OwnerID )
-		return;
-
-	// We shouldn't get these notifications unless we're subscribed, right?
-	if ( m_pSOCache == NULL)
-	{
-		Assert( m_pSOCache );
-		return;
-	}
-
-	// Don't bother unless it's an incremental notification.
-	// For mass updates, we'll do everything more efficiently in one place
-	if ( eEvent != GCSDK::eSOCacheEvent_Incremental )
-	{
-		Assert( eEvent == GCSDK::eSOCacheEvent_Subscribed || eEvent == GCSDK::eSOCacheEvent_Resubscribed );
-		return;
-	}
-
-	CEconItem *pEconItem = (CEconItem *)pObject;
-	RemoveItem( pEconItem->GetItemID() );
-
-#ifdef CLIENT_DLL
-	InventoryManager()->OnItemDeleted( this );
-#endif
-
-	SendInventoryUpdateEvent();
-}
-
-
-//-----------------------------------------------------------------------------
-// Purpose: This is our initial notification that this cache has been received
-//			from the server.
-//-----------------------------------------------------------------------------
-void CPlayerInventory::SOCacheSubscribed( const CSteamID & steamIDOwner, GCSDK::ESOCacheEvent eEvent )
-{
-	/** Removed for partner depot **/
-	return;
-}
-
 bool CInventoryManager::IsValidPlayerClass( equipped_class_t unClass )
 {
 	const bool bResult = ItemSystem()->GetItemSchema()->IsValidClass( unClass );
@@ -1554,20 +1061,7 @@ bool CInventoryManager::IsValidSlot( equipped_slot_t unSlot )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Removes the script item associated with this econ item
-//-----------------------------------------------------------------------------
-void CPlayerInventory::ValidateInventoryPositions( void )
-{
-#ifdef TF2
-	if ( engine->GetAppID() == 520 )
-	{
-		TFInventoryManager()->DeleteUnknowns( this );
-	}
-#endif
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 //-----------------------------------------------------------------------------
 void CPlayerInventory::ItemHasBeenUpdated( CEconItemView *pItem, bool bUpdateAckFile, bool bWriteAckFile, EInventoryItemEvent eEventType )
 {
@@ -1581,10 +1075,6 @@ void CPlayerInventory::ItemHasBeenUpdated( CEconItemView *pItem, bool bUpdateAck
 		}
 	}
 #endif
-}
-
-void CPlayerInventory::DefaultEquippedDefinitionHasBeenUpdated( CEconDefaultEquippedDefinitionInstanceClient *pDefaultEquippedDefinition )
-{
 }
 
 void CPlayerInventory::MarkSetItemDescriptionsDirty( int nItemSetIndex )
@@ -1604,34 +1094,6 @@ void CPlayerInventory::MarkSetItemDescriptionsDirty( int nItemSetIndex )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose:
-//-----------------------------------------------------------------------------
-void CPlayerInventory::SOCacheUnsubscribed( const CSteamID & steamIDOwner, GCSDK::ESOCacheEvent eEvent )
-{
-#ifdef _DEBUG
-	//Msg("CPlayerInventory::SOCacheUnsubscribed %s [event = %u]\n", CSteamID( ID.ID() ).Render(), eEvent );
-	Msg("CPlayerInventory::SOCacheUnsubscribed [event = %u]\n", eEvent );
-#endif
-    GCSDK::SOID_t owner( steamIDOwner ); //lwss hack
-
-	if ( owner != m_OwnerID )
-		return;
-
-	m_bCurrentlySubscribedToSteam = false;
-
-	/*
-	[ Vitaliy / Oct-2015 ] --- no longer dropping all references to everything just because we got unsubscribed of our
-	user's Steam SO cache. All the items are still valid to be used even though we might not be getting updates of new items.
-	This can happen if user's GC session drops for some reason, but GS session is still active.
-	m_pSOCache = NULL;
-	m_pRecipeCache = NULL;
-	m_Items.Purge();
-	m_aDefaultEquippedDefinitionItems.PurgeAndDeleteElements();
-	*/
-}
-
-
-//-----------------------------------------------------------------------------
 // Purpose: On the client this sends the "inventory_updated" event. On the server
 //			it does nothing.
 //-----------------------------------------------------------------------------
@@ -1643,10 +1105,6 @@ void CPlayerInventory::SendInventoryUpdateEvent()
 	{
 		gameeventmanager->FireEventClientSide( event );
 	}
-#endif
-#if defined( GAME_DLL ) && !defined( NO_STEAM_GAMECOORDINATOR )
-	extern void OnInventoryUpdatedForSteamID( CSteamID steamID );
-	OnInventoryUpdatedForSteamID( GetSteamIDFromSOID( m_OwnerID ) );
 #endif
 }
 
@@ -1690,7 +1148,7 @@ bool CPlayerInventory::FilloutItemFromEconItem( CEconItemView *pScriptItem, CEco
 
 
 //-----------------------------------------------------------------------------
-// Purpose: 
+// Purpose:
 //-----------------------------------------------------------------------------
 void CPlayerInventory::DumpInventoryToConsole( bool bRoot )
 {
@@ -1699,9 +1157,8 @@ void CPlayerInventory::DumpInventoryToConsole( bool bRoot )
 #ifdef CLIENT_DLL
 		Msg("(CLIENT) Inventory:\n");
 #else
-		Msg("(SERVER) Inventory for account (%d):\n", GetSteamIDFromSOID( m_OwnerID ).GetAccountID() );
+		Msg("(SERVER) Inventory for account (%d):\n", m_OwnerID.GetAccountID() );
 #endif
-		Msg("  Version: %llu:\n", m_pSOCache ? m_pSOCache->GetVersion() : -1 );
 	}
 
 	int iCount = m_Items.GetItemVector().Count();
@@ -1829,34 +1286,14 @@ int	CPlayerInventory::GetIndexForItem( CEconItemView *pItem )
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Get the item object cache data for the specified item
+// Purpose: Get the item data for the specified item
 //-----------------------------------------------------------------------------
 CEconItem *CPlayerInventory::GetSOCDataForItem( itemid_t iItemID ) 
 {
 	if ( iItemID == 0 )
 		return NULL;
 
-	CEconItem* pData = NULL;
-	if ( !m_pSOCache )
-	{
-		pData = GetEconItemFromStringTable( iItemID );
-	}
-
-#ifdef CLIENT_DLL
-	// Don't access the live inventory data when playing a demo
-	bool bIsLiveBroadcast = engine->GetDemoPlaybackParameters() && engine->GetDemoPlaybackParameters()->m_bPlayingLiveRemoteBroadcast;
-	if ( ( engine->IsPlayingDemo() && !bIsLiveBroadcast ) || ( engine->IsHLTV() && this != InventoryManager()->GetLocalInventory() ) )
-		return pData;
-#endif
-
-	if ( m_pSOCache && !pData )
-	{
-		CEconItem soIndex;
-		soIndex.SetItemID( iItemID );
-		pData = (CEconItem*) m_pSOCache->FindSharedObject( soIndex );
-	}
-
-	return pData;
+	return GetEconItemFromStringTable( iItemID );
 }
 
 const CEconItem *CPlayerInventory::GetSOCDataForItem( itemid_t iItemID ) const
@@ -1864,42 +1301,8 @@ const CEconItem *CPlayerInventory::GetSOCDataForItem( itemid_t iItemID ) const
 	if ( iItemID == 0 )
 		return NULL;
 
-	CEconItem* pData = NULL;
-	if ( !m_pSOCache )
-	{
-		pData = GetEconItemFromStringTable( iItemID );
-	}
-
-	if ( m_pSOCache && !pData )
-	{
-		CEconItem soIndex;
-		soIndex.SetItemID( iItemID );
-		pData = (CEconItem*) m_pSOCache->FindSharedObject( soIndex );
-	}
-
-	return pData;
+	return GetEconItemFromStringTable( iItemID );
 }
-
-#if defined (_DEBUG) && defined(CLIENT_DLL)
-CON_COMMAND_F( item_deleteall, "WARNING: Removes all of the items in your inventory.", FCVAR_CHEAT )
-{
-	CPlayerInventory *pInventory = InventoryManager()->GetLocalInventory();
-	if ( !pInventory )
-		return;
-
-	int iCount = pInventory->GetItemCount();
-	for ( int i = 0; i < iCount; i++ )
-	{
-		CEconItemView *pItem = pInventory->GetItem(i);
-		if ( pItem )
-		{
-			InventoryManager()->DeleteItem( pItem->GetItemID() );
-		}
-	}
-
-	InventoryManager()->UpdateLocalInventory();
-}
-#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -1990,509 +1393,6 @@ void CPlayerInventory::SetDefaultEquippedDefinitionItemBySlot( int iClass, int i
 	int nIndex = m_aDefaultEquippedDefinitionItems.AddToTail( pNewItem );
 	m_aDefaultEquippedDefinitionItems[ nIndex ]->SetInventoryPosition( nInventoryPosition );
 }
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CPlayerInventory::GetRecipeCount() const
-{
-	const CUtlMap<int, CEconCraftingRecipeDefinition *, int, CDefLess<int> >& mapRecipes = ItemSystem()->GetItemSchema()->GetRecipeDefinitionMap();
-
-	return mapRecipes.Count();
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-const CEconCraftingRecipeDefinition *CPlayerInventory::GetRecipeDef( int iIndex ) const
-{
-	if ( !m_pSOCache )
-		return NULL;
-
-	if ( iIndex < 0 || iIndex >= GetRecipeCount() )
-		return NULL;
-
-	const CUtlMap<int, CEconCraftingRecipeDefinition *, int, CDefLess<int> >& mapRecipes = ItemSystem()->GetItemSchema()->GetRecipeDefinitionMap();
-
-	// Store off separate index for "number of items iterated over" in case something
-	// deletes from the recipes map out from under us.
-	int j = 0;
-	FOR_EACH_MAP_FAST( mapRecipes, i )
-	{
-		if ( j == iIndex )
-			return mapRecipes[i];
-
-		j++;
-	}
-
-	return NULL;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-const CEconCraftingRecipeDefinition *CPlayerInventory::GetRecipeDefByDefIndex( uint16 iDefIndex ) const
-{
-	if ( !m_pSOCache )
-		return NULL;
-
-	// check always-known recipes
-	const CUtlMap<int, CEconCraftingRecipeDefinition *, int, CDefLess<int> >& mapRecipes = ItemSystem()->GetItemSchema()->GetRecipeDefinitionMap();
-	int i = mapRecipes.Find( iDefIndex );
-	if ( i != mapRecipes.InvalidIndex() )
-		return mapRecipes[i];
-
-	return NULL;
-}
-
-int CPlayerInventory::GetMaxCraftIngredientsNeeded( const CUtlVector< itemid_t >& vecCraftItems ) const
-{
-	int nMax = 0;
-	int nPossible = GetPossibleCraftResultsCount( vecCraftItems );
-
-	for ( int i = 0; i < nPossible; ++i )
-	{
-		const CEconCraftingRecipeDefinition *pRecipe = GetPossibleCraftResult( vecCraftItems, i );
-		if ( nMax < pRecipe->GetTotalInputItemsRequired() )
-		{
-			nMax = pRecipe->GetTotalInputItemsRequired();
-		}
-	}
-
-	return nMax;
-}
-
-void CPlayerInventory::GetMarketCraftCompletionLink( const CUtlVector< itemid_t >& vecCraftItems, char *pchLink, int nNumChars ) const
-{
-	int nCollection = -2;
-
-	bool bWeapons = false;
-	bool bNonWeapons = false;
-	bool bStatTrak = false;
-	FOR_EACH_VEC( vecCraftItems, nCraftItem )
-	{
-		const CEconItem *pEconItem = GetSOCDataForItem( vecCraftItems[ nCraftItem ] );
-		if ( !pEconItem )
-			continue;
-
-		if ( ( StringHasPrefix( pEconItem->GetItemDefinition()->GetDefinitionName(), "weapon_" ) ) )
-		{
-			bWeapons = true;
-		}
-		else
-		{
-			bNonWeapons = true;
-		}
-
-		if ( !bStatTrak )
-		{
-			static CSchemaAttributeDefHandle pAttr_KillEater( "kill eater" );
-			if ( pEconItem->FindAttribute( pAttr_KillEater ) )
-				bStatTrak = true;
-		}
-
-		if ( nCollection )
-		{
-			// Found the first collection type
-			nCollection = pEconItem->GetItemSetIndex();
-		}
-		else if ( nCollection != pEconItem->GetItemSetIndex() )
-		{
-			// Found more than 1 collection type
-			nCollection = -1;
-		}
-	}
-
-	int nRarity = -2;
-	int nPossibleCount = GetPossibleCraftResultsCount( vecCraftItems );
-
-	// We can only match a collection if all the items have a matching collection and there's at leas 1 possible craft outcome
-	bool bMatchCollection = nCollection > 0 && nPossibleCount > 0;
-
-	for ( int i = 0; i < nPossibleCount; ++i )
-	{
-		const CEconCraftingRecipeDefinition *pRecipe = GetPossibleCraftResult( vecCraftItems, i );
-
-		// Can only do a rarity if everything is all weapons or all non-weapons since they localize differently
-		if ( ( bWeapons && !bNonWeapons ) || ( !bWeapons && bNonWeapons ) )
-		{
-			const CUtlVector< CItemSelectionCriteria > *pInputItems = pRecipe->GetInputItems();
-			FOR_EACH_VEC( *pInputItems, nInput )
-			{
-				const CItemSelectionCriteria *pInput = &((*pInputItems)[ nInput ]);
-
-				// RARITY
-
-				int nTempRarity = -1;
-
-				if ( pInput->BRaritySet() )
-				{
-					nTempRarity = pInput->GetRarity();
-				}
-				else
-				{
-					const char *pchRarity = pInput->GetValueForFirstConditionOfFieldName( "*rarity" );
-					if ( pchRarity )
-					{
-						const CEconItemRarityDefinition *pRarity = GetItemSchema()->GetRarityDefinitionByName( pchRarity );
-						if ( pRarity )
-						{
-							nTempRarity = pRarity->GetDBValue();
-						}
-					}
-				}
-
-				if ( nRarity == -2 )
-				{
-					nRarity = nTempRarity;
-				}
-				else if ( nRarity != nTempRarity )
-				{
-					nRarity = -1;
-				}
-			}
-		}
-
-		if ( bMatchCollection )
-		{
-			const CUtlVector< CItemSelectionCriteria > *pOutputItems = &(pRecipe->GetOutputItems());
-			FOR_EACH_VEC( *pOutputItems, nOutput )
-			{
-				const CItemSelectionCriteria *pOutput = &((*pOutputItems)[ nOutput ]);
-
-				if ( pOutput->GetValueForFirstConditionOfFieldName( "*match_set_rarity" ) == NULL )
-				{
-					bMatchCollection = false;
-				}
-			}
-		}
-	}
-
-	V_snprintf( pchLink, nNumChars, "http://%ssteamcommunity.com/market/search?appid=730&lock_appid=730&q=",
-		( steamapicontext->SteamUtils()->GetConnectedUniverse() == k_EUniversePublic ) ? "" : "beta." );
-
-	if ( nRarity >= 0 || bMatchCollection || bStatTrak )
-	{
-		// Special search tags
-		// http://steamcommunity.com/market/search?appid=730&q=%22The+Arms+Deal+Collection%22+%22Mil-Spec+Grade%22
-		const CEconItemRarityDefinition *pRarity = GetItemSchema()->GetRarityDefinition( nRarity );
-		if ( pRarity )
-		{	// see "econ_assetapi_context.cpp : Rarity Tag"
-			// &category_730_Rarity%5B%5D=tag_Rarity_Ancient_Weapon
-			V_strncat( pchLink, "&category_730_Rarity%5B%5D=tag_", nNumChars );
-			const char *pchLocKey = pRarity->GetLocKey();
-			if ( ( nRarity != 7 ) && bWeapons )
-				pchLocKey = pRarity->GetWepLocKey();
-			V_strncat( pchLink, pchLocKey, nNumChars );
-		}
-
-		if ( bMatchCollection )
-		{
-			// &category_730_ItemSet%5B%5D=tag_set_bravo_i
-			const IEconItemSetDefinition *pCollection = GetItemSchema()->GetItemSet( nCollection );
-			if ( pCollection )
-			{	// see "econ_assetapi_context.cpp : ItemSet"
-				char const *pchName = pCollection->GetName();
-				V_strncat( pchLink, "&category_730_ItemSet%5B%5D=tag_", nNumChars );
-				V_strncat( pchLink, pchName, nNumChars );
-			}
-		}
-
-		if ( bStatTrak )
-		{
-			V_strncat( pchLink, "&category_730_Quality%5B%5D=tag_strange", nNumChars );
-		}
-
-		// Replace spaces with +
-		char *pCurrentChar = pchLink;
-		while ( *pCurrentChar != '\0' )
-		{
-			if ( *pCurrentChar == ' ' )
-			{
-				*pCurrentChar = '+';
-			}
-
-			pCurrentChar++;
-		}
-	}
-
-	V_strncat( pchLink, "&", nNumChars ); // this allows us to defeat PHP redirects duplicating GETPARAMS!
-}
-
-int CPlayerInventory::GetPossibleCraftResultsCount( const CUtlVector< itemid_t >& vecCraftItems ) const
-{
-	if ( m_nTargetRecipe >= 0 )
-		return 1;
-
-	CUtlVector< CEconItem* > vecCraftEconItems;
-	FOR_EACH_VEC( vecCraftItems, i )
-	{
-		const CEconItem *pEconItem = GetSOCDataForItem( vecCraftItems[ i ] );
-		if ( !pEconItem )
-			continue;
-
-		vecCraftEconItems.AddToTail( const_cast< CEconItem* >( pEconItem ) );
-	}
-
-	return GetPossibleCraftResultsCount( vecCraftEconItems );
-}
-
-int CPlayerInventory::GetPossibleCraftResultsCount( const CUtlVector< CEconItem* >& vecCraftEconItems ) const
-{
-	if ( m_nTargetRecipe >= 0 )
-		return 1;
-
-	int nPossibleRecipes = 0;
-
-	int nRecipeCount = GetRecipeCount();
-	for ( int i = 0; i < nRecipeCount; ++i )
-	{
-		const CEconCraftingRecipeDefinition *pRecipe = GetRecipeDef( i );
-		if ( !pRecipe || pRecipe->IsDisabled() )
-			continue;
-
-		if ( m_nTargetRecipe < -1 && m_nTargetRecipe != pRecipe->GetFilter() )
-			continue;
-
-		// Early out if it uses less items than we're crafting
-		if ( pRecipe->GetTotalInputItemsRequired() < vecCraftEconItems.Count() )
-			continue;
-
-		// If it has any items do they conflict?
-		if ( vecCraftEconItems.Count() > 0 && !pRecipe->ItemListMatchesInputs( vecCraftEconItems, true ) )
-			continue;
-
-		nPossibleRecipes++;
-	}
-
-	return nPossibleRecipes;
-}
-
-const CEconCraftingRecipeDefinition *CPlayerInventory::GetPossibleCraftResult( const CUtlVector< itemid_t >& vecCraftItems, int nIndex ) const
-{
-	if ( m_nTargetRecipe >= 0 )
-	{
-		if ( nIndex > 0 )
-			return NULL;
-
-		return GetRecipeDef( m_nTargetRecipe );
-	}
-
-	int nPossibleRecipes = 0;
-
-	CUtlVector< CEconItem* > vecCraftEconItems;
-	FOR_EACH_VEC( vecCraftItems, i )
-	{
-		const CEconItem *pEconItem = GetSOCDataForItem( vecCraftItems[ i ] );
-		if ( !pEconItem )
-			continue;
-
-		vecCraftEconItems.AddToTail( const_cast< CEconItem* >( pEconItem ) );
-	}
-
-	int nRecipeCount = GetRecipeCount();
-	for ( int i = 0; i < nRecipeCount; ++i )
-	{
-		const CEconCraftingRecipeDefinition *pRecipe = GetRecipeDef( i );
-		if ( !pRecipe || pRecipe->IsDisabled() )
-			continue;
-
-		if ( m_nTargetRecipe < -1 && m_nTargetRecipe != pRecipe->GetFilter() )
-			continue;
-
-		// Early out if it uses less items than we're crafting
-		if ( pRecipe->GetTotalInputItemsRequired() < vecCraftEconItems.Count() )
-			continue;
-
-		// If it has any items do they conflict?
-		if ( vecCraftEconItems.Count() > 0 && !pRecipe->ItemListMatchesInputs( vecCraftEconItems, true ) )
-			continue;
-
-		if ( nPossibleRecipes == nIndex )
-		{
-			return pRecipe;
-		}
-
-		nPossibleRecipes++;
-	}
-
-	return NULL;
-}
-
-int CPlayerInventory::GetPossibleCraftResultID( const CUtlVector< itemid_t >& vecCraftItems, int nIndex ) const
-{
-	const CEconCraftingRecipeDefinition *pRecipe = GetPossibleCraftResult( vecCraftItems, nIndex );
-	if ( !pRecipe )
-		return -1;
-
-	return pRecipe->GetDefinitionIndex();
-}
-
-const wchar_t* CPlayerInventory::GetPossibleCraftResultName( const CUtlVector< itemid_t >& vecCraftItems, int nIndex ) const
-{
-	const CEconCraftingRecipeDefinition *pRecipe = GetPossibleCraftResult( vecCraftItems, nIndex );
-	if ( !pRecipe )
-		return L"";
-
-	return pRecipe->GetLocName();
-}
-
-const wchar_t* CPlayerInventory::GetPossibleCraftResultDescription( const CUtlVector< itemid_t >& vecCraftItems, int nIndex ) const
-{
-	const CEconCraftingRecipeDefinition *pRecipe = GetPossibleCraftResult( vecCraftItems, nIndex );
-	if ( !pRecipe )
-		return L"";
-
-	return pRecipe->GetLocDescription();
-}
-
-bool CPlayerInventory::CanAddToCraftTarget( const CUtlVector< itemid_t >& vecCraftItems, itemid_t nNewItem ) const
-{
-	const CEconCraftingRecipeDefinition *pRecipe = NULL;
-
-	if ( m_nTargetRecipe < 0 )
-	{
-		if ( m_nTargetRecipe != CRAFT_FILTER_COLLECT && m_nTargetRecipe != CRAFT_FILTER_TRADEUP )
-		{
-			return true;
-		}
-	}
-	else
-	{
-		pRecipe = GetRecipeDef( m_nTargetRecipe );
-		if ( !pRecipe || pRecipe->IsDisabled() )
-			return false;
-	}
-
-	const CEconItem *pEconItem = GetSOCDataForItem( nNewItem );
-	if ( !pEconItem )
-		return false;
-
-	int nSet = pEconItem->GetItemSetIndex();
-
-	CUtlVector< CEconItem* > vecCraftEconItems;
-	FOR_EACH_VEC( vecCraftItems, i )
-	{
-		const CEconItem *pTempEconItem = GetSOCDataForItem( vecCraftItems[ i ] );
-		if ( !pTempEconItem )
-			continue;
-
-		// You can't put an item in twice!
-		if ( vecCraftItems[ i ] == nNewItem )
-			return false;
-
-		if ( m_nTargetRecipe == CRAFT_FILTER_COLLECT )
-		{
-			// Collecting requires items from the same set!
-			if ( nSet != pTempEconItem->GetItemSetIndex() )
-			{
-				return false;
-			}
-		}
-		else if ( m_nTargetRecipe == CRAFT_FILTER_TRADEUP )
-		{
-			// Trading up requires items from the same rarity!
-			if ( pEconItem->GetRarity() != pTempEconItem->GetRarity() )
-			{
-				return false;
-			}
-		}
-
-		vecCraftEconItems.AddToTail( const_cast< CEconItem* >( pTempEconItem ) );
-	}
-
-	vecCraftEconItems.AddToTail( const_cast< CEconItem* >( pEconItem ) );
-
-	if ( !pRecipe )
-	{
-		return GetPossibleCraftResultsCount( vecCraftEconItems ) > 0;
-	}
-
-	// Early out if we already have enough items in the recipe
-	if ( pRecipe->GetTotalInputItemsRequired() < vecCraftEconItems.Count() )
-		return false;
-	
-	// Does the items + the new one work for the target?
-	return pRecipe->ItemListMatchesInputs( vecCraftEconItems, true );
-}
-
-bool CPlayerInventory::IsCraftReady( const CUtlVector< itemid_t >& vecCraftItems, int16 &nRecipe ) const
-{
-	CUtlVector< CEconItem* > vecCraftEconItems;
-	FOR_EACH_VEC( vecCraftItems, i )
-	{
-		const CEconItem *pEconItem = GetSOCDataForItem( vecCraftItems[ i ] );
-		if ( !pEconItem )
-			continue;
-
-		vecCraftEconItems.AddToTail( const_cast< CEconItem* >( pEconItem ) );
-	}
-
-	if ( m_nTargetRecipe >= 0 )
-	{
-		const CEconCraftingRecipeDefinition *pRecipe = GetRecipeDef( m_nTargetRecipe );
-		if ( !pRecipe || pRecipe->IsDisabled() )
-			return false;
-
-		// Early out if it uses less items than we're crafting
-		if ( pRecipe->GetTotalInputItemsRequired() < vecCraftEconItems.Count() )
-			return false;
-
-		// If it has any items do they conflict?
-		if ( vecCraftEconItems.Count() > 0 && !pRecipe->ItemListMatchesInputs( vecCraftEconItems ) )
-			return false;
-
-		nRecipe = m_nTargetRecipe;
-		return true;
-	}
-
-	bool bIsReady = false;
-
-	int nRecipeCount = GetRecipeCount();
-	for ( int i = 0; i < nRecipeCount; ++i )
-	{
-		const CEconCraftingRecipeDefinition *pRecipe = GetRecipeDef( i );
-		if ( !pRecipe || pRecipe->IsDisabled() )
-			continue;
-
-		// Early out if it uses less items than we're crafting
-		if ( pRecipe->GetTotalInputItemsRequired() < vecCraftEconItems.Count() )
-			continue;
-
-		// If it has any items do they conflict?
-		if ( vecCraftEconItems.Count() > 0 && !pRecipe->ItemListMatchesInputs( vecCraftEconItems ) )
-			continue;
-
-		if ( !bIsReady )
-		{
-			bIsReady = true;
-			nRecipe = pRecipe->GetDefinitionIndex();
-		}
-		else
-		{
-			// Found 2 valid recipes!
-			return false;
-		}
-	}
-
-	return bIsReady;
-}
-
-void CPlayerInventory::CraftIngredients( const CUtlVector< itemid_t >& vecCraftItems ) const
-{
-	/** Removed for partner depot **/
-}
-
-void CPlayerInventory::ClearItemCustomName( itemid_t iIndex )
-{
-	/** Removed for partner depot **/
-}
-
-void CPlayerInventory::WearItemSticker( itemid_t iIndex, int nSlot, float flStickerWearCurrent )
-{
-	/** Removed for partner depot **/
-}
-
 
 void CPlayerInventory::CItemContainers::Add( CEconItemView* pItem )
 {

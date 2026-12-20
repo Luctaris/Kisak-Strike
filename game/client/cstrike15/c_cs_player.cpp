@@ -52,7 +52,6 @@
 #include "ragdoll_shared.h"
 #include "collisionutils.h"
 #include "engineinterface.h"
-#include "econ_gcmessages.h"
 #include "cstrike15_item_system.h"
 #include "hltvcamera.h"
 
@@ -8481,32 +8480,6 @@ int C_BulletHitModel::DrawModel( int flags, const RenderableInstance_t &instance
 	}
 	return 0;
 }
-
-#if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-
-#if defined ENABLE_CLIENT_INVENTORIES_FOR_OTHER_PLAYERS
-CCSPlayerInventory *C_CSPlayer::Inventory( void )
-{
-	static CCSPlayerInventory dummy;
-	if ( IsLocalPlayer() )
-		return dynamic_cast< CCSPlayerInventory* >( CSInventoryManager()->GetLocalInventory() );
-	if ( !g_PR )
-		return &dummy;
-	
-	static XUID s_myXuid = steamapicontext->SteamUser()->GetSteamID().ConvertToUint64();
-	XUID thisXuid = g_PR->GetXuid( entindex() );
-	if ( thisXuid == INVALID_XUID )
-		return &dummy;
-	if ( thisXuid == s_myXuid )
-		return dynamic_cast< CCSPlayerInventory* >( CSInventoryManager()->GetLocalInventory() );
-
-	return static_cast< C_CS_PlayerResource * >( g_PR )->GetInventory( entindex() );
-}
-
-#endif
-
-#endif //!defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-
 
 // Adds a sound event to be played at the next round restart
 void CStartOfRoundAudioPlayback::AddSound( CBaseEntity* pEntityPlayingSound, const char* pName, float fPlaybackDuration )

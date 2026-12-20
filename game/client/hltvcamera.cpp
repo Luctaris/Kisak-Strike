@@ -30,6 +30,7 @@
 #include <vgui/IInput.h>
 #include "vgui_controls/Controls.h"
 #include "hltvreplaysystem.h"
+#include "tier1/fmtstr.h"
 
 #ifdef CSTRIKE_DLL
 	#include "c_cs_player.h"

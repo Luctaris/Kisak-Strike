@@ -28,7 +28,6 @@
 #include "uicomponents/uicomponent_friendslist.h"
 #include "uicomponents/uicomponent_mypersona.h"
 
-#include "gc_clientsystem.h"
 #include "cstrike15_gcmessages.pb.h"
 #include "cstrike15_gcconstants.h"
 

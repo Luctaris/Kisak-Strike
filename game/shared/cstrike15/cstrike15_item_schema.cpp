@@ -12,6 +12,7 @@
 #include "shareddefs.h"
 #include "cs_shareddefs.h"
 #include "mathlib/lightdesc.h"
+#include "tier1/fmtstr.h"
 
 #ifndef GC_DLL
 	#include "econ_item_system.h"

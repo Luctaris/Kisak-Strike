@@ -3027,7 +3027,7 @@ bool CCSPlayer::HasWeaponOfType( int nWeaponID ) const
 	return false;
 }
 
-#if defined ( GAME_DLL ) || defined ( ENABLE_CLIENT_INVENTORIES_FOR_OTHER_PLAYERS )
+#if defined( GAME_DLL )
 CEconItemView *CCSPlayer::GetEquippedItemInLoadoutSlotOrBaseItem( int iLoadoutSlot )
 {
 	CEconItemView *pBaseItem = CSInventoryManager()->GetBaseItemForTeam( GetTeamNumber(), iLoadoutSlot );

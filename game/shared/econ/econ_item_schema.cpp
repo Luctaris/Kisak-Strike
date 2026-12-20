@@ -25,6 +25,7 @@
 #endif
 
 #if defined(CSTRIKE_CLIENT_DLL) || defined(CSTRIKE_DLL)
+#include "base_gcmessages.pb.h"
 #include "cstrike15_gcmessages.pb.h"
 #endif
 
@@ -35,14 +36,8 @@
 #include "tier0/memdbgon.h"
 
 
-using namespace GCSDK;
-
 #if defined(GAME_DLL)
 void PrecacheParticleFileAndSystems( const char *pParticleSystemFile );
-#endif
-
-#if defined(CLIENT_DLL)
-bool CWebResource::s_Initialized = false;
 #endif
 
 CEconItemSchema & GEconItemSchema()
@@ -2102,7 +2097,7 @@ bool item_list_entry_t::InitFromName( const char *pchName )
 				}
 				else
 				{
-					DevWarning( "Kit \"[%s]\" specified, but doesn't exist!! You're probably missing an entry in items_paintkits.txt or items_stickerkits.txt or need to run with -use_local_item_data\n", szPaintName );
+					DevWarning( "Kit \"[%s]\" specified, but doesn't exist!! You're probably missing an entry in items_paintkits.txt or items_stickerkits.txt\n", szPaintName );
 					return false;
 				}
 			}
@@ -3166,12 +3161,6 @@ void CEconCraftingRecipeDefinition::GenerateLocStrings( void )
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-#define GC_SCH_REFERENCE( TAttribSchType )
-
-
-//-----------------------------------------------------------------------------
-// Purpose:
-//-----------------------------------------------------------------------------
 unsigned int Internal_GetAttributeTypeUniqueIdentifierNextValue()
 {
 	static unsigned int s_unUniqueCounter = 0;
@@ -3192,7 +3181,7 @@ unsigned int GetAttributeTypeUniqueIdentifier()
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-template < GC_SCH_REFERENCE( typename TAttribSchType ) typename TAttribInMemoryType >
+template < typename TAttribInMemoryType >
 class CSchemaAttributeTypeBase : public ISchemaAttributeTypeBase<TAttribInMemoryType>
 {
 public:
@@ -3201,8 +3190,8 @@ public:
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-template < GC_SCH_REFERENCE( typename TAttribSchType ) typename TProtobufValueType >
-class CSchemaAttributeTypeProtobufBase : public CSchemaAttributeTypeBase< GC_SCH_REFERENCE( TAttribSchType ) TProtobufValueType >
+template < typename TProtobufValueType >
+class CSchemaAttributeTypeProtobufBase : public CSchemaAttributeTypeBase< TProtobufValueType >
 {
 public:
 	virtual void ConvertTypedValueToByteStream( const TProtobufValueType& typedValue, ::std::string *out_psBytes ) const OVERRIDE
@@ -3241,7 +3230,7 @@ public:
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-class CSchemaAttributeType_String : public CSchemaAttributeTypeProtobufBase< GC_SCH_REFERENCE( CSchItemAttributeString ) CAttribute_String >
+class CSchemaAttributeType_String : public CSchemaAttributeTypeProtobufBase< CAttribute_String >
 {
 public:
 	// We intentionally override the convert-to-/convert-from-string functions for strings so that string literals can be
@@ -3279,7 +3268,7 @@ void CopyStringAttributeValueToCharPointerOutput( const CAttribute_String *pValu
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-class CSchemaAttributeType_Vector : public CSchemaAttributeTypeBase< GC_SCH_REFERENCE( CSchItemAttributeVector ) Vector >
+class CSchemaAttributeType_Vector : public CSchemaAttributeTypeBase< Vector >
 {
 public:
 	// We intentionally override the convert-to-/convert-from-string functions for strings so that string literals can be
@@ -3335,7 +3324,7 @@ public:
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-class CSchemaAttributeType_Uint32 : public CSchemaAttributeTypeBase< GC_SCH_REFERENCE( CSchItemAttributeUint32 ) uint32 >
+class CSchemaAttributeType_Uint32 : public CSchemaAttributeTypeBase< uint32 >
 {
 public:
 	virtual bool BConvertStringToEconAttributeValue( const CEconItemAttributeDefinition *pAttrDef, const char *pszValue, union attribute_data_union_t *out_pValue ) const OVERRIDE
@@ -3381,7 +3370,7 @@ public:
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-class CSchemaAttributeType_Float : public CSchemaAttributeTypeBase< GC_SCH_REFERENCE( CSchItemAttributeFloat ) float >
+class CSchemaAttributeType_Float : public CSchemaAttributeTypeBase< float >
 {
 public:
 	virtual bool BConvertStringToEconAttributeValue( const CEconItemAttributeDefinition *pAttrDef, const char *pszValue, union attribute_data_union_t *out_pValue ) const OVERRIDE
@@ -3436,7 +3425,7 @@ public:
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-class CSchemaAttributeType_Default : public CSchemaAttributeTypeBase< GC_SCH_REFERENCE( CSchItemAttribute ) attrib_value_t >
+class CSchemaAttributeType_Default : public CSchemaAttributeTypeBase< attrib_value_t >
 {
 public:
 	virtual bool BConvertStringToEconAttributeValue( const CEconItemAttributeDefinition *pAttrDef, const char *pszValue, union attribute_data_union_t *out_pValue ) const OVERRIDE
@@ -6208,9 +6197,6 @@ CEconItemSchema::CEconItemSchema( )
 ,	m_mapDefinitionPrefabs( DefLessFunc(const char*) )
 ,	m_mapDefaultBodygroupState( DefLessFunc(const char*) )
 ,	m_bSchemaParsingItems(false)
-#if defined(CLIENT_DLL) || defined(GAME_DLL)
-,	m_pDelayedSchemaData( NULL )
-#endif
 ,	m_mapKillEaterScoreTypes( DefLessFunc( unsigned int ) )
 {
 	Reset();
@@ -6466,46 +6452,6 @@ bool CEconItemSchema::BInitTextBuffer( CUtlBuffer &buffer, CUtlVector<CUtlString
 	}
 	return false;
 }
-
-#if defined(CLIENT_DLL) || defined(GAME_DLL)
-//-----------------------------------------------------------------------------
-// Set up the buffer to use to reinitialize our schema next time we can do so safely.
-//-----------------------------------------------------------------------------
-void CEconItemSchema::MaybeInitFromBuffer( IDelayedSchemaData *pDelayedSchemaData )
-{
-	// Use whatever our most current data block is.
-	if ( m_pDelayedSchemaData )
-	{
-		delete m_pDelayedSchemaData;
-	}
-
-	m_pDelayedSchemaData = pDelayedSchemaData;
-
-#ifdef CLIENT_DLL
-	// If we aren't in a game we can parse immediately now.
-	if ( !engine->IsInGame() )
-	{
-		BInitFromDelayedBuffer();
-	}
-#endif // CLIENT_DLL
-}
-
-//-----------------------------------------------------------------------------
-// We're in a safe place to change the contents of the schema, so do so and clean
-// up whatever memory we were using.
-//-----------------------------------------------------------------------------
-bool CEconItemSchema::BInitFromDelayedBuffer()
-{
-	if ( !m_pDelayedSchemaData )
-		return true;
-
-	bool bSuccess = m_pDelayedSchemaData->InitializeSchema( this );
-	delete m_pDelayedSchemaData;
-	m_pDelayedSchemaData = NULL;
-
-	return bSuccess;
-}
-#endif // !GC_DLL
 
 static void CalculateKeyValuesCRCRecursive( KeyValues *pKV, CRC32_t *crc, bool bIgnoreName = false )
 {
@@ -6861,13 +6807,7 @@ bool CEconItemSchema::BInitSchema( KeyValues *pKVRawDefinition, CUtlVector<CUtlS
 	KeyValues *pKVKillEaterScoreTypes = pKVRawDefinition->FindKey( "kill_eater_score_types" );
 	SCHEMA_INIT_SUBSTEP( BInitKillEaterScoreTypes( pKVKillEaterScoreTypes, pVecErrors ) );
 
-#ifdef CLIENT_DLL
-	// Load web resource references.
-	KeyValues* pKVWebResources = pKVRawDefinition->FindKey( "web_resources" );
-	SCHEMA_INIT_SUBSTEP( BInitWebResources( pKVWebResources, pVecErrors ) );
-#endif
-
-	// Load web resource references.
+	// Load pro player definitions.
 	KeyValues* pProPlayers = pKVRawDefinition->FindKey( "pro_players" );
 	SCHEMA_INIT_SUBSTEP( BInitProPlayers( pProPlayers, pVecErrors ) );
 
@@ -7185,7 +7125,7 @@ void CEconItemSchema::AssignDefaultBodygroupState( const char *pszBodygroupName,
 	if ( (m_mapDefaultBodygroupState.IsValidIndex( iIndex ) && m_mapDefaultBodygroupState[iIndex] != iDefaultValue) ||
 		 (iValue < 0 || iValue > 1) )
 	{
-		EmitWarning( SPEW_GC, 4, "Unable to get accurate read on whether bodygroup '%s' is enabled or disabled by default. (The schema is fine, but the code is confused and could stand to be made smarter.)\n", pszBodygroupName );
+		Warning( "Unable to get accurate read on whether bodygroup '%s' is enabled or disabled by default. (The schema is fine, but the code is confused and could stand to be made smarter.)\n", pszBodygroupName );
 	}
 
 	if ( !m_mapDefaultBodygroupState.IsValidIndex( iIndex ) )
@@ -7816,79 +7756,6 @@ bool CEconItemSchema::BInitAlternateIcon( uint64 ullAltIconKey, char const *szSi
 
 	return true;
 }
-
-#ifdef CLIENT_DLL
-//-----------------------------------------------------------------------------
-// Web Resources
-//-----------------------------------------------------------------------------
-bool CEconItemSchema::BInitWebResources( KeyValues *pKVWebResources, CUtlVector<CUtlString> *pVecErrors )
-{
-	if ( CWebResource::s_Initialized || !pKVWebResources )
-		return true;
-
-	FOR_EACH_SUBKEY( pKVWebResources, pDef )
-	{
-		CWebResource* pWebResource = new CWebResource;
-		pWebResource->m_strName = pDef->GetString( "name" );
-		pWebResource->m_strURL = pDef->GetString( "url" );
-		pWebResource->m_bOnDemand = pDef->GetBool( "on_demand" );
-		pWebResource->m_pKeyValues = NULL;
-		pWebResource->m_fnLoadCallback = NULL;
-		m_dictWebResources.Insert( pDef->GetString( "name" ), pWebResource );
-	}
-
-	if ( CommandLine()->CheckParm( "-enabledownloadtest" ) )
-	{
-		CWebResource* pWebResource = new CWebResource;
-		pWebResource->m_strName = "Test";
-		pWebResource->m_strURL = "http://media.steampowered.com/apps/570/test/test.txt";
-		pWebResource->m_bOnDemand = true;
-		pWebResource->m_pKeyValues = NULL;
-		pWebResource->m_fnLoadCallback = NULL;
-		m_dictWebResources.Insert( "Test", pWebResource );
-	}
-
-	// If any of our resources need to be requested immediately, do it now.
-	FOR_EACH_DICT_FAST( m_dictWebResources, idx )
-	{
-		CWebResource* pWebResource = m_dictWebResources[idx];
-		if ( !pWebResource )
-			continue;
-
-		if ( !pWebResource->m_bOnDemand )
-		{
-			LoadWebResource( pWebResource->m_strName, NULL );
-		}
-	}
-
-	CWebResource::s_Initialized = true;
-
-	return SCHEMA_INIT_SUCCESS();
-}
-
-EWebResourceStatus CEconItemSchema::LoadWebResource( CUtlString strName, void (*fnCallback)( const char*, KeyValues* ), bool bForceReload )
-{
-	return kWebResource_NotLoaded;
-}
-
-void CEconItemSchema::SetWebResource( CUtlString strName, KeyValues* pResourceKV )
-{
-	int idx = m_dictWebResources.Find( strName.Get() );
-	if ( !m_dictWebResources.IsValidIndex( idx ) )
-		return;
-
-	CWebResource* pResource = m_dictWebResources[idx];
-	if ( pResource->m_pKeyValues )
-	{
-		pResource->m_pKeyValues->deleteThis();
-		pResource->m_pKeyValues = NULL;
-	}
-	pResource->m_pKeyValues = pResourceKV;
-	if ( pResource->m_fnLoadCallback )
-		pResource->m_fnLoadCallback( strName.Get(), pResourceKV );
-}
-
-#endif
 
 bool CEconItemSchema::BInitProPlayers( KeyValues *pKVData, CUtlVector<CUtlString> *pVecErrors )
 {

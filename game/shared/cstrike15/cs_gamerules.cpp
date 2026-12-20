@@ -80,7 +80,6 @@
     #include "cs_entity_spotting.h"
     #include "props.h"
 	#include "hltvdirector.h"
-	#include "econ_gcmessages.h"
 	#include "env_cascade_light.h"
 	#include "world.h"
 	#include "items.h"
@@ -130,9 +129,6 @@ ConVar sv_show_team_equipment_prohibit( "sv_show_team_equipment_prohibit", "0", 
 
 
 #if defined( GAME_DLL )
-ConVar sv_kick_players_with_cooldown( "sv_kick_players_with_cooldown", "1", FCVAR_RELEASE | FCVAR_GAMEDLL | FCVAR_REPLICATED,
-	"(0: do not kick on insecure servers; 1: kick players with Untrusted status or convicted by Overwatch; 2: kick players with any cooldown)" );
-
 ConVar sv_matchend_drops_enabled( "sv_matchend_drops_enabled", "1", FCVAR_RELEASE | FCVAR_GAMEDLL,
 	"Rewards gameplay time is always accumulated for players, but drops at the end of the match can be prevented" );
 
@@ -3753,8 +3749,6 @@ ConVar cl_autohelp(
 	// --------------------------------------------------------------------------------------------------- //
 	// CCSGameRules implementation.
 	// --------------------------------------------------------------------------------------------------- //
-	CCSGameRules::GcBanInformationMap_t CCSGameRules::sm_mapGcBanInformation;
-
 	CCSGameRules::CCSGameRules()
 	{
 		m_flLastThinkTime = gpGlobals->curtime;
@@ -3872,7 +3866,6 @@ ConVar cl_autohelp(
 			m_arrFeaturedGiftersAccounts.Set( j, 0 );
 			m_arrFeaturedGiftersGifts.Set( j, 0 );
 		}
-		CheckForGiftsLeaderboardUpdate();
 
 		for ( int j = 0; j < MAX_TOURNAMENT_ACTIVE_CASTER_COUNT; ++ j )
 		{
@@ -3886,7 +3879,6 @@ ConVar cl_autohelp(
 		m_pQueuedMatchmakingReservationString = NULL;
 		m_eQueuedMatchmakingRematchState = k_EQueuedMatchmakingRematchState_MatchInProgress;
 		m_bNeedToAskPlayersForContinueVote = false;
-		m_pQueuedMatchmakingReportedRoundStats = NULL;
 		m_numTotalTournamentDrops = 0;
 		m_numSpectatorsCountMax = 0;
 		m_numSpectatorsCountMaxTV = 0;
@@ -4226,9 +4218,6 @@ ConVar cl_autohelp(
         
 		delete m_pFunFactManager;
 		m_pFunFactManager = NULL;
-
-		delete m_pQueuedMatchmakingReportedRoundStats;
-		m_pQueuedMatchmakingReportedRoundStats = NULL;
 
 		delete m_pQueuedMatchmakingReservationString;
 		m_pQueuedMatchmakingReservationString = NULL;
@@ -5995,7 +5984,6 @@ static bool Helper_CheckFieldAppliesToTeam( char const *szField, int nTeam )
                         ClientPrint( pCSScorer, HUD_PRINTTALK, "#SFUI_Notice_Banned_For_Killing_Teammates" );
 						if ( sv_kick_ban_duration.GetInt() > 0 )
 						{
-							SendKickBanToGC( pCSScorer, k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_TKLimit );
 							// don't roll the kick command into this, it will fail on a lan, where kickid will go through
 							engine->ServerCommand( CFmtStr( "banid %d %d;", sv_kick_ban_duration.GetInt(), pCSScorer->GetUserID() ) );
 						}
@@ -6025,7 +6013,6 @@ static bool Helper_CheckFieldAppliesToTeam( char const *szField, int nTeam )
 							ClientPrint( pCSScorer, HUD_PRINTTALK, "#SFUI_Notice_Banned_For_TK_Start" );
 							if ( sv_kick_ban_duration.GetInt() > 0 )
 							{
-								SendKickBanToGC( pCSScorer, k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_TKSpawn );
 								// don't roll the kick command into this, it will fail on a lan, where kickid will go through
 								engine->ServerCommand( CFmtStr( "banid %d %d;", sv_kick_ban_duration.GetInt(), pCSScorer->GetUserID() ) );
 							}
@@ -6118,16 +6105,6 @@ static bool Helper_CheckFieldAppliesToTeam( char const *szField, int nTeam )
 			}
 		}
     }
-
-	void CCSGameRules::SendKickBanToGC( CCSPlayer *pPlayer, EMsgGCCStrike15_v2_MatchmakingKickBanReason_t eReason )
-	{
-		/** Removed for partner depot **/
-	}
-
-	void CCSGameRules::SendKickBanToGCforAccountId( uint32 uiAccountId, EMsgGCCStrike15_v2_MatchmakingKickBanReason_t eReason )
-	{
-		/** Removed for partner depot **/
-	}
 
     void CCSGameRules::InitDefaultAIRelationships()
     {
@@ -8754,18 +8731,7 @@ static bool Helper_CheckFieldAppliesToTeam( char const *szField, int nTeam )
             IGameEvent * event = gameeventmanager->CreateEvent( "round_announce_warmup" );
             if ( event )
                 gameeventmanager->FireEvent( event );
-
-			#ifndef CLIENT_DLL
-			CheckForGiftsLeaderboardUpdate();
-			#endif
         }
-
-		#ifndef CLIENT_DLL
-		if ( m_match.GetRoundsPlayed() <= 0 )
-		{
-			CheckForGiftsLeaderboardUpdate();
-		}
-		#endif
 
         // We need to reassign the player's pointers to entities that were killed during the map clean up but have been recreated since the round_start event was called.
         for ( int i = 1; i <= gpGlobals->maxClients; i++ )
@@ -9036,63 +9002,6 @@ static bool Helper_CheckFieldAppliesToTeam( char const *szField, int nTeam )
 // 		{
 // 			m_DeferredCallQueue.CallQueued();
 // 		}
-
-		//
-		// Check if connected players have bans on record
-		//
-		int nCooldownMode = sv_kick_players_with_cooldown.GetInt();
-		if ( ( nCooldownMode <= 0 ) && steamgameserverapicontext && steamgameserverapicontext->SteamGameServer() && steamgameserverapicontext->SteamGameServer()->BSecure() )
-			nCooldownMode = 1; // On VAC secure servers enforce global cooldowns
-		if ( ( nCooldownMode > 0 ) && CCSGameRules::sm_mapGcBanInformation.Count() )
-		{
-			for ( int i = 1; i <= gpGlobals->maxClients; i++ )
-			{
-				CBasePlayer *pBasePlayer = UTIL_PlayerByIndex( i );
-				if ( !pBasePlayer )
-					continue;
-
-				CSteamID steamID;
-				if ( pBasePlayer->GetSteamID( &steamID ) && steamID.IsValid() &&
-					steamID.GetAccountID() )
-				{
-					CCSGameRules::GcBanInformationMap_t::IndexType_t idx = CCSGameRules::sm_mapGcBanInformation.Find( steamID.GetAccountID() );
-					if ( idx != CCSGameRules::sm_mapGcBanInformation.InvalidIndex() )
-					{
-						CCSGameRules::CGcBanInformation_t &banInfo = CCSGameRules::sm_mapGcBanInformation.Element( idx );
-						if ((banInfo.m_dblExpiration > Plat_FloatTime()) && !EMsgGCCStrike15_v2_MatchmakingKickBanReason_IsGreen(banInfo.m_uiReason) &&
-							( ( nCooldownMode > 1 ) || EMsgGCCStrike15_v2_MatchmakingKickBanReason_IsGlobal( banInfo.m_uiReason ) ) )
-						{
-							// Kick this guy
-							Msg( "Kicking user %s (sv_kick_players_with_cooldown=%d)\n", pBasePlayer->GetPlayerName(), nCooldownMode );
-
-							if ( sv_kick_ban_duration.GetInt() > 0 )
-							{
-								// don't roll the kick command into this, it will fail on a lan, where kickid will go through
-								engine->ServerCommand( CFmtStr( "banid %d %d;", sv_kick_ban_duration.GetInt(), pBasePlayer->GetUserID() ) );
-							}
-							char const *szReasonForKick = "Player has competitive matchmaking cooldown";
-							switch ( banInfo.m_uiReason )
-							{
-							case k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_OfficialBan:
-							case k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_ChallengeNotification:
-								szReasonForKick = "Account is Untrusted";
-								break;
-							case k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_GsltViolation:
-							case k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_ConvictedForBehavior:
-							case k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_ConvictedForCheating:
-								szReasonForKick = "Account is Convicted";
-								break;
-							case k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_NoUserSession:
-								szReasonForKick = INVALID_STEAM_TICKET;
-								break;
-							}
-							engine->ServerCommand( UTIL_VarArgs( "kickid_ex %d %d %s\n", pBasePlayer->GetUserID(), ( g_pGameRules && ((CCSGameRules *) g_pGameRules)->IsPlayingOffline() ) ? 0 : 1,
-								szReasonForKick ) );
-						}
-					}
-				}
-			}
-		}
 
 		extern void ServerThinkReplayUploader();
 		ServerThinkReplayUploader();
@@ -9487,9 +9396,6 @@ static bool Helper_CheckFieldAppliesToTeam( char const *szField, int nTeam )
 				{
 					UTIL_ClientPrintFilter( filter, HUD_PRINTTALK, "#SFUI_Notice_Match_Will_Start_Chat" );
 				}
-
-				if ( !m_numGlobalGiftsGiven )
-					CheckForGiftsLeaderboardUpdate();
             }
 #endif
             //bool bIsPlayingProgressive = CSGameRules() && CSGameRules()->IsPlayingGunGameProgressive();
@@ -9926,17 +9832,6 @@ void ServerThinkReplayUploader()
 #if VALVE_COMPETITIVE_REMATCH_FEATURE_ENABLED
 						char const *szCannotRematchExplanation = "#SFUI_vote_failed_rematch_explain";
 						static char const * s_pchTournamentServer = CommandLine()->ParmValue( "-tournament", ( char const * ) NULL );
-						if ( m_pQueuedMatchmakingReportedRoundStats )
-						{
-							uint32 numHumansPresent = 0;
-							for ( int k = 0; k < m_pQueuedMatchmakingReportedRoundStats->pings().size(); ++ k )
-							{
-								if ( m_pQueuedMatchmakingReportedRoundStats->pings(k) > 0 )
-									++ numHumansPresent;
-							}
-							if ( numHumansPresent == m_numQueuedMatchmakingAccounts )
-								szCannotRematchExplanation = NULL;
-						}
 						szCannotRematchExplanation = "#SFUI_vote_failed_rematch_mmsvr";
 						if ( !s_pchTournamentServer && !szCannotRematchExplanation )
 						{
@@ -13675,11 +13570,8 @@ void ServerThinkReplayUploader()
             RoundWin();
         }
 
-		// This is a fantastic opportunity to submit round results to GC
 		if ( iReason != Game_Commencing )
 		{
-			ReportRoundEndStatsToGC();
-
 			if ( Helper_ShouldBroadcastCoopScoreLeaderboardData() )
 			{
 				CReliableBroadcastRecipientFilter filter;
@@ -13758,11 +13650,6 @@ void ServerThinkReplayUploader()
 		}
 		for ( int iVoteOption = 0; iVoteOption < MAX_ENDMATCH_VOTE_PANELS; ++ iVoteOption )
 			m_nEndMatchMapGroupVoteOptions.Set( iVoteOption, arrVoteCandidates.IsValidIndex( iVoteOption ) ? arrVoteCandidates[iVoteOption] : -1 );
-	}
-
-	void CCSGameRules::ReportRoundEndStatsToGC( CMsgGCCStrike15_v2_MatchmakingServerRoundStats **ppAllocateStats )
-	{
-	/** Removed for partner depot **/
 	}
 
     // Helper to determine if all players on a team are playing for the same clan
@@ -18440,106 +18327,6 @@ ENABLE_COMPETITIVE_CONVAR( cl_bobcycle, 0.98, 0.98 );		// tournament standard
     }
 #endif
 
-
-#ifdef GAME_DLL
-
-	class ClientJob_EMsgGCCStrike15_v2_ServerNotificationForUserPenalty : public GCSDK::CGCClientJob
-	{
-	public:
-		ClientJob_EMsgGCCStrike15_v2_ServerNotificationForUserPenalty( GCSDK::CGCClient *pGCClient ) : GCSDK::CGCClientJob( pGCClient )
-		{
-		}
-
-		virtual bool BYieldingRunJobFromMsg( GCSDK::IMsgNetPacket *pNetPacket )
-		{
-			GCSDK::CProtoBufMsg<CMsgGCCStrike15_v2_ServerNotificationForUserPenalty> msg( pNetPacket );
-			DevMsg( "Notification about user penalty: %u/%u (%u sec)\n", msg.Body().account_id(), msg.Body().reason(), msg.Body().seconds() );
-			if ( !engine->IsDedicatedServer() || !msg.Body().account_id() )
-				return true;
-
-			if ( !CCSGameRules::sm_mapGcBanInformation.Count() )
-				SetDefLessFunc( CCSGameRules::sm_mapGcBanInformation );
-			
-			{
-				CCSGameRules::CGcBanInformation_t baninfo = { msg.Body().reason(), Plat_FloatTime() + msg.Body().seconds() };
-				CCSGameRules::sm_mapGcBanInformation.InsertOrReplace( msg.Body().account_id(), baninfo );
-			}
-
-			return true;
-		}
-	};
-	GC_REG_CLIENT_JOB( ClientJob_EMsgGCCStrike15_v2_ServerNotificationForUserPenalty, k_EMsgGCCStrike15_v2_ServerNotificationForUserPenalty );
-
-	class ClientJob_EMsgGCCStrike15_v2_MatchEndRewardDropsNotification : public GCSDK::CGCClientJob
-	{
-	public:
-		ClientJob_EMsgGCCStrike15_v2_MatchEndRewardDropsNotification( GCSDK::CGCClient *pGCClient ) : GCSDK::CGCClientJob( pGCClient )
-		{
-		}
-
-		virtual bool BYieldingRunJobFromMsg( GCSDK::IMsgNetPacket *pNetPacket )
-		{
-			GCSDK::CProtoBufMsg<CMsgGCCStrike15_v2_MatchEndRewardDropsNotification> msg( pNetPacket );
-			if ( !msg.Body().has_iteminfo() )
-				return true;
-
-			DevMsg( "Notification about user drop: %u %llu (%u-%u-%u)\n", msg.Body().iteminfo().accountid(), msg.Body().iteminfo().itemid(),
-				msg.Body().iteminfo().defindex(), msg.Body().iteminfo().paintindex(), msg.Body().iteminfo().rarity() );
-
-			if ( msg.Body().iteminfo().accountid() && msg.Body().iteminfo().itemid() && CSGameRules() )
-			{
-				CSGameRules()->RecordPlayerItemDrop( msg.Body().iteminfo() );
-			}
-
-			return true;
-		}
-	};
-	GC_REG_CLIENT_JOB( ClientJob_EMsgGCCStrike15_v2_MatchEndRewardDropsNotification, k_EMsgGCCStrike15_v2_MatchEndRewardDropsNotification );
-
-	static CMsgGCCStrike15_v2_GiftsLeaderboardResponse g_dataGiftsLeaderboard;
-	static double g_dblGiftsLeaderboardReceived = 0;
-	void CCSGameRules::CheckForGiftsLeaderboardUpdate()
-	{
-	}
-
-	class ClientJob_EMsgGCCStrike15_v2_GiftsLeaderboardResponse : public GCSDK::CGCClientJob
-	{
-	public:
-		ClientJob_EMsgGCCStrike15_v2_GiftsLeaderboardResponse( GCSDK::CGCClient *pGCClient ) : GCSDK::CGCClientJob( pGCClient )
-		{
-		}
-
-		virtual bool BYieldingRunJobFromMsg( GCSDK::IMsgNetPacket *pNetPacket )
-		{
-			GCSDK::CProtoBufMsg<CMsgGCCStrike15_v2_GiftsLeaderboardResponse> msg( pNetPacket );
-			if ( !msg.Body().has_servertime() )
-				return true;
-
-			// Set our cached structure
-			g_dataGiftsLeaderboard = msg.Body();
-			g_dblGiftsLeaderboardReceived = Plat_FloatTime();
-
-			if ( CCSGameRules *pCSGR = CSGameRules() )
-			{	// Copy gifts
-				pCSGR->m_numGlobalGiftsGiven = g_dataGiftsLeaderboard.total_gifts_given();
-				pCSGR->m_numGlobalGifters = g_dataGiftsLeaderboard.total_givers();
-				pCSGR->m_numGlobalGiftsPeriodSeconds = g_dataGiftsLeaderboard.time_period_seconds();
-
-				for ( int j = 0; j < MAX_GIFT_GIVERS_FEATURED_COUNT; ++ j )
-				{
-					pCSGR->m_arrFeaturedGiftersAccounts.Set( j, ( j < g_dataGiftsLeaderboard.entries().size() ) ? g_dataGiftsLeaderboard.entries( j ).accountid() : 0 );
-					pCSGR->m_arrFeaturedGiftersGifts.Set( j, ( j < g_dataGiftsLeaderboard.entries().size() ) ? g_dataGiftsLeaderboard.entries( j ).gifts() : 0 );
-				}
-			}
-
-			return true;
-		}
-	};
-	GC_REG_CLIENT_JOB( ClientJob_EMsgGCCStrike15_v2_GiftsLeaderboardResponse, k_EMsgGCCStrike15_v2_GiftsLeaderboardResponse );
-
-	
-
-#endif // GAME_DLL
 
 #ifndef CLIENT_DLL
 bool CCSGameRules::OnReplayPrompt( CBasePlayer *pVictim, CBasePlayer *pScorer )

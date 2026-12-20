@@ -247,8 +247,7 @@ void CS_App_Lifetime_Gamestats::RecordUIEvent( const char* szEventName )
 
 	uint16 idx = m_vecUIEvents.AddToTail();
 	m_vecUIEvents[idx].unCount = ++m_unEventCount;
-	CRTime now;
-	m_vecUIEvents[idx].unTime = now.GetRTime32();
+	m_vecUIEvents[idx].unTime = time( NULL );
 	m_vecUIEvents[idx].strEventID.Set( szEventName );
 }
 

@@ -49,16 +49,9 @@ public:
 	int					GetLastCompletedNodeForCampaign( uint32 unCampaignID ) const;
 #endif
 
-	virtual int			GetMaxItemCount( void ) const;
-	virtual bool		CanPurchaseItems( int iItemCount ) const;
-	virtual int			GetPreviewItemDef( void ) const;
-	
-	bool IsMissionRefuseAllowed( void ) const;
-
 	// Derived inventory hooks
 	virtual void		ItemHasBeenUpdated( CEconItemView *pItem, bool bUpdateAckFile, bool bWriteAckFile, EInventoryItemEvent eEventType ) OVERRIDE;
 	virtual void		ItemIsBeingRemoved( CEconItemView *pItem ) OVERRIDE;
-	virtual void		DefaultEquippedDefinitionHasBeenUpdated( CEconDefaultEquippedDefinitionInstanceClient *pDefaultEquippedDefinition ) OVERRIDE;
 
 	// Debugging
 	virtual void		DumpInventoryToConsole( bool bRoot );
@@ -86,9 +79,6 @@ protected:
 	int					m_nActiveQuestID;
 
 	virtual void		OnHasNewItems();
-	virtual void		ValidateInventoryPositions( void );
-	
-	virtual void		SOCacheSubscribed( GCSDK::SOID_t owner, GCSDK::ESOCacheEvent eEvent ) OVERRIDE;
 
 	// Extracts the position that should be used to sort items in the inventory from the backend position.
 	// Necessary if your inventory packs a bunch of info into the position instead of using it just as a position.
@@ -99,10 +89,6 @@ protected:
 			return -1;
 		return ExtractBackpackPositionFromBackend(iBackendPosition); 
 	}
-
-	virtual void SOCreated( GCSDK::SOID_t owner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent )	OVERRIDE;
-	virtual void SOUpdated( GCSDK::SOID_t owner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent )   OVERRIDE;
-	virtual void SODestroyed( GCSDK::SOID_t owner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent )	OVERRIDE;
 
 protected:
 	// Global indices of the items in our inventory in the loadout slots

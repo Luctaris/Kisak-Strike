@@ -44,8 +44,6 @@
 #include <google/protobuf/extension_set.h>
 #include <google/protobuf/generated_enum_reflection.h>
 #include <google/protobuf/unknown_field_set.h>
-#include "steammessages.pb.h"
-#include "engine_gcmessages.pb.h"
 // @@protoc_insertion_point(includes)
 
 // Internal implementation detail -- do not call these.
@@ -171,7 +169,6 @@ class CMsgGCCStrike15_v2_ClientToGCRequestElevate;
 class CMsgGCCStrike15_v2_ClientToGCChat;
 class CMsgGCCStrike15_v2_GCToClientChat;
 class CMsgGCCStrike15_v2_ClientAuthKeyCode;
-class CMsgGCCStrike15_GotvSyncPacket;
 class PlayerDecalDigitalSignature;
 class CMsgGCCStrike15_v2_ClientPlayerDecalSign;
 class CMsgGCCStrike15_v2_ClientLogonFatalError;
@@ -272,7 +269,6 @@ enum ECsgoGCMsg {
   k_EMsgGCCStrike15_v2_GlobalChat_Subscribe = 9181,
   k_EMsgGCCStrike15_v2_GlobalChat_Unsubscribe = 9182,
   k_EMsgGCCStrike15_v2_ClientAuthKeyCode = 9183,
-  k_EMsgGCCStrike15_v2_GotvSyncPacket = 9184,
   k_EMsgGCCStrike15_v2_ClientPlayerDecalSign = 9185,
   k_EMsgGCCStrike15_v2_ClientLogonFatalError = 9187,
   k_EMsgGCCStrike15_v2_ClientPollState = 9188,
@@ -14834,90 +14830,6 @@ class CMsgGCCStrike15_v2_ClientAuthKeyCode : public ::google::protobuf::Message 
 
   void InitAsDefaultInstance();
   static CMsgGCCStrike15_v2_ClientAuthKeyCode* default_instance_;
-};
-// -------------------------------------------------------------------
-
-class CMsgGCCStrike15_GotvSyncPacket : public ::google::protobuf::Message {
- public:
-  CMsgGCCStrike15_GotvSyncPacket();
-  virtual ~CMsgGCCStrike15_GotvSyncPacket();
-
-  CMsgGCCStrike15_GotvSyncPacket(const CMsgGCCStrike15_GotvSyncPacket& from);
-
-  inline CMsgGCCStrike15_GotvSyncPacket& operator=(const CMsgGCCStrike15_GotvSyncPacket& from) {
-    CopyFrom(from);
-    return *this;
-  }
-
-  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const {
-    return _unknown_fields_;
-  }
-
-  inline ::google::protobuf::UnknownFieldSet* mutable_unknown_fields() {
-    return &_unknown_fields_;
-  }
-
-  static const ::google::protobuf::Descriptor* descriptor();
-  static const CMsgGCCStrike15_GotvSyncPacket& default_instance();
-
-  void Swap(CMsgGCCStrike15_GotvSyncPacket* other);
-
-  // implements Message ----------------------------------------------
-
-  CMsgGCCStrike15_GotvSyncPacket* New() const;
-  void CopyFrom(const ::google::protobuf::Message& from);
-  void MergeFrom(const ::google::protobuf::Message& from);
-  void CopyFrom(const CMsgGCCStrike15_GotvSyncPacket& from);
-  void MergeFrom(const CMsgGCCStrike15_GotvSyncPacket& from);
-  void Clear();
-  bool IsInitialized() const;
-
-  int ByteSize() const;
-  bool MergePartialFromCodedStream(
-      ::google::protobuf::io::CodedInputStream* input);
-  void SerializeWithCachedSizes(
-      ::google::protobuf::io::CodedOutputStream* output) const;
-  ::google::protobuf::uint8* SerializeWithCachedSizesToArray(::google::protobuf::uint8* output) const;
-  int GetCachedSize() const { return _cached_size_; }
-  private:
-  void SharedCtor();
-  void SharedDtor();
-  void SetCachedSize(int size) const;
-  public:
-
-  ::google::protobuf::Metadata GetMetadata() const;
-
-  // nested types ----------------------------------------------------
-
-  // accessors -------------------------------------------------------
-
-  // optional .CEngineGotvSyncPacket data = 1;
-  inline bool has_data() const;
-  inline void clear_data();
-  static const int kDataFieldNumber = 1;
-  inline const ::CEngineGotvSyncPacket& data() const;
-  inline ::CEngineGotvSyncPacket* mutable_data();
-  inline ::CEngineGotvSyncPacket* release_data();
-  inline void set_allocated_data(::CEngineGotvSyncPacket* data);
-
-  // @@protoc_insertion_point(class_scope:CMsgGCCStrike15_GotvSyncPacket)
- private:
-  inline void set_has_data();
-  inline void clear_has_data();
-
-  ::google::protobuf::UnknownFieldSet _unknown_fields_;
-
-  ::CEngineGotvSyncPacket* data_;
-
-  mutable int _cached_size_;
-  ::google::protobuf::uint32 _has_bits_[(1 + 31) / 32];
-
-  friend void  protobuf_AddDesc_cstrike15_5fgcmessages_2eproto();
-  friend void protobuf_AssignDesc_cstrike15_5fgcmessages_2eproto();
-  friend void protobuf_ShutdownFile_cstrike15_5fgcmessages_2eproto();
-
-  void InitAsDefaultInstance();
-  static CMsgGCCStrike15_GotvSyncPacket* default_instance_;
 };
 // -------------------------------------------------------------------
 
@@ -33453,48 +33365,6 @@ inline void CMsgGCCStrike15_v2_ClientAuthKeyCode::set_allocated_code(::std::stri
   } else {
     clear_has_code();
     code_ = const_cast< ::std::string*>(&::google::protobuf::internal::kEmptyString);
-  }
-}
-
-// -------------------------------------------------------------------
-
-// CMsgGCCStrike15_GotvSyncPacket
-
-// optional .CEngineGotvSyncPacket data = 1;
-inline bool CMsgGCCStrike15_GotvSyncPacket::has_data() const {
-  return (_has_bits_[0] & 0x00000001u) != 0;
-}
-inline void CMsgGCCStrike15_GotvSyncPacket::set_has_data() {
-  _has_bits_[0] |= 0x00000001u;
-}
-inline void CMsgGCCStrike15_GotvSyncPacket::clear_has_data() {
-  _has_bits_[0] &= ~0x00000001u;
-}
-inline void CMsgGCCStrike15_GotvSyncPacket::clear_data() {
-  if (data_ != NULL) data_->::CEngineGotvSyncPacket::Clear();
-  clear_has_data();
-}
-inline const ::CEngineGotvSyncPacket& CMsgGCCStrike15_GotvSyncPacket::data() const {
-  return data_ != NULL ? *data_ : *default_instance_->data_;
-}
-inline ::CEngineGotvSyncPacket* CMsgGCCStrike15_GotvSyncPacket::mutable_data() {
-  set_has_data();
-  if (data_ == NULL) data_ = new ::CEngineGotvSyncPacket;
-  return data_;
-}
-inline ::CEngineGotvSyncPacket* CMsgGCCStrike15_GotvSyncPacket::release_data() {
-  clear_has_data();
-  ::CEngineGotvSyncPacket* temp = data_;
-  data_ = NULL;
-  return temp;
-}
-inline void CMsgGCCStrike15_GotvSyncPacket::set_allocated_data(::CEngineGotvSyncPacket* data) {
-  delete data_;
-  data_ = data;
-  if (data) {
-    set_has_data();
-  } else {
-    clear_has_data();
   }
 }
 

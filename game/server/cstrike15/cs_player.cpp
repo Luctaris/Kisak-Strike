@@ -88,7 +88,6 @@
 #include "teamplayroundbased_gamerules.h"
 #include "animation.h"
 #include "cs_team.h"
-#include "econ_game_account_client.h"
 #include "world.h"
 #include "item_healthshot.h"
 #include "hltvdirector.h"
@@ -102,11 +101,6 @@
 	#include "custom_material.h"
 	#include "cs_custom_clothing_visualsdata_processor.h"
 
-#endif
-
-#if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-	#include "econ_gcmessages.h"
-	#include "econ_entity_creation.h"
 #endif
 
 
@@ -883,9 +877,6 @@ CCSPlayer::CCSPlayer()
 	V_memset( m_unEquippedPlayerSprayIDs, 0, sizeof( m_unEquippedPlayerSprayIDs ) );
 	m_bNeedToUpdatePlayerSprayFromInventory = true;
 
-	m_pPersonaDataPublic = NULL;
-	m_bNeedToUpdatePersonaDataPublicFromInventory = true;
-
 	m_duckUntilOnGround = false;
 
 	ClearScore();
@@ -918,9 +909,6 @@ CCSPlayer::~CCSPlayer()
 	
 	if ( m_PlayerAnimStateCSGO )
 		m_PlayerAnimStateCSGO->Release();
-
-	delete m_pPersonaDataPublic;
-	m_pPersonaDataPublic = NULL;
 }
 
 
@@ -1270,7 +1258,6 @@ void CCSPlayer::InitialSpawn( void )
 
 	Assert( GetAbsVelocity().Length() == 0.0f );
 	State_Enter( STATE_WELCOME );
-	UpdateInventory( true );
 
 	// [tj] We reset the stats at the beginning of the map (including domination tracking )
 	CCS_GameStats.ResetPlayerStats(this );
@@ -1473,7 +1460,6 @@ void CCSPlayer::Spawn()
 		m_bHasHeavyArmor = true;
 		GiveNamedItem( "item_heavyassaultsuit" );
 	}
-	UpdateInventory( false );
 
 	// [pfreese] Clear the last known nav area (used to be done by CBasePlayer )
 	m_lastNavArea = NULL;
@@ -4309,30 +4295,6 @@ void CCSPlayer::PostThink()
 		}
 	}
 
-	if ( m_bNeedToUpdatePersonaDataPublicFromInventory )
-	{
-		m_bNeedToUpdatePersonaDataPublicFromInventory = false;
-		if ( CCSPlayerInventory *pInv = Inventory() )
-		{
-			if ( GCSDK::CGCClientSharedObjectCache *pSOC = pInv->GetSOC() )
-			{
-				if ( GCSDK::CGCClientSharedObjectTypeCache *pCacheType = pSOC->FindTypeCache( CEconPersonaDataPublic::k_nTypeID ) )
-				{
-					if ( pCacheType->GetCount() == 1 )
-					{
-						CEconPersonaDataPublic *pCacheData = ( CEconPersonaDataPublic * ) pCacheType->GetObject( 0 );
-						delete m_pPersonaDataPublic;
-						if ( pCacheData )
-						{
-							m_pPersonaDataPublic = new CEconPersonaDataPublic;
-							m_pPersonaDataPublic->Obj().CopyFrom( pCacheData->Obj() );
-						}
-					}
-				}
-			}
-		}
-	}
-
 	if ( m_flFlinchStack < 1.0 )
 	{
 		m_flFlinchStack = Approach( 1.0, m_flFlinchStack, gpGlobals->frametime * 0.35 );//0.65
@@ -5321,7 +5283,6 @@ int CCSPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 						{
 							if ( sv_kick_ban_duration.GetInt() > 0 )
 							{
-								CSGameRules()->SendKickBanToGC( pAttacker, k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_THSpawn );
 								// don't roll the kick command into this, it will fail on a lan, where kickid will go through
 								engine->ServerCommand( CFmtStr( "banid %d %d;", sv_kick_ban_duration.GetInt(), pAttacker->GetUserID() ) );
 							}
@@ -5351,7 +5312,6 @@ int CCSPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 					{
 						if ( sv_kick_ban_duration.GetInt() > 0 )
 						{
-							CSGameRules()->SendKickBanToGC( pAttacker, k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_THLimit );
 							// don't roll the kick command into this, it will fail on a lan, where kickid will go through
 							engine->ServerCommand( CFmtStr( "banid %d %d;", sv_kick_ban_duration.GetInt(), pAttacker->GetUserID() ) );
 						}
@@ -7312,80 +7272,12 @@ bool CCSPlayer::HasSecondaryWeapon( void )
 uint32 CCSPlayer::RecalculateCurrentEquipmentValue( void )
 {
 	m_unCurrentEquipmentValue = 0;
-#if !defined( NO_STEAM_GAMECOORDINATOR )
-	for ( int i = 0; i < MAX_WEAPONS; ++i )
-	{
-		CWeaponCSBase* pWeapon = dynamic_cast<CWeaponCSBase*>( GetWeapon( i ) );
-		if ( pWeapon != NULL )
-		{
-			int nWeaponPrice = pWeapon->GetWeaponPrice();
-			if ( !nWeaponPrice )
-			{
-				nWeaponPrice = GetWeaponPrice( pWeapon->GetCSWeaponID() );
-			}
-
-			if ( pWeapon->GetWeaponType() == WEAPONTYPE_GRENADE )
-			{	// support for multiple grenades of same type
-				int numAmmoItems = GetAmmoCount( pWeapon->GetPrimaryAmmoType() );
-				if ( numAmmoItems > 1 )
-				{
-					nWeaponPrice *= numAmmoItems;
-				}
-			}
-
-			m_unCurrentEquipmentValue += nWeaponPrice;
-		}
-	}
-
-	if ( HasDefuser() )
-	{
-		m_unCurrentEquipmentValue += GetWeaponPrice ( ITEM_DEFUSER );
-	}
-
-	// HACK: possessing any armor is 'kevlar', posessing any armor and a helmet is 'assault suit'.
-	// Similar checks like this are scattered through out the code... would be better to centralize this check.
-	if ( ArmorValue() > 0 )
-	{
-		// Grr... Can't use GetWeaponPrice because it subtracts out what you already have-- which is what we're trying to count.
-		if ( m_bHasHelmet.Get() )
-		{
-			m_unCurrentEquipmentValue += (uint16)ITEM_PRICE_ASSAULTSUIT;
-		}
-		else
-		{
-			m_unCurrentEquipmentValue += (uint16)ITEM_PRICE_KEVLAR;
-		}
-	}
-#endif
 	return m_unCurrentEquipmentValue;
 }
 
 void CCSPlayer::UpdateFreezetimeEndEquipmentValue( void )
 {
 	m_unFreezetimeEndEquipmentValue = m_unCurrentEquipmentValue;
-#if !defined( NO_STEAM_GAMECOORDINATOR )
-	// Match Stats
-	if ( CSGameRules()->ShouldRecordMatchStats() )
-	{
-		int currentround = CSGameRules()->GetTotalRoundsPlayed();
-
-		m_iMatchStats_EquipmentValue.GetForModify( currentround ) = m_unCurrentEquipmentValue;
-
-		//	add post-freeze account balance to the match stats. This is approximately what the player is saving from this round.
-		// we may lose items purchased post freezetime but we also avoid money earned from kills that shouldn't be considered 'saved'
-		m_iMatchStats_MoneySaved.GetForModify( currentround ) = GetAccountBalance(); 
-
-		// Keep track in QMM data
-		if ( m_uiAccountId && CSGameRules() )
-		{
-			if ( CCSGameRules::CQMMPlayerData_t *pQMM = CSGameRules()->QueuedMatchmakingPlayersDataFind( m_uiAccountId ) )
-			{
-				pQMM->m_iMatchStats_EquipmentValue[ currentround ] = m_iMatchStats_EquipmentValue.Get( currentround );
-				pQMM->m_iMatchStats_MoneySaved[ currentround ] = m_iMatchStats_MoneySaved.Get( currentround );
-			}
-		}
-	}
-#endif
 }
 
 /*void CCSPlayer::UpdateAppearanceIndex( void )
@@ -7933,82 +7825,8 @@ BuyResult_e CCSPlayer::HandleCommand_Buy_Internal( const char * wpnName, int nPo
 			{
 				const char * szWeaponName = pResultItem->GetItemDefinition( )->GetDefinitionName( );
 
-				bool bWeaponMismatch = false;
-				const CEconItemDefinition * pOriginalItemDef = NULL;
-
-				///////////////////////////////////////////////////////////////////////////////////////////////////////////
-				// Use the cache of purchases to determine what item to give the player
-				// The cache guarantees that the inventory that the player starts with is the one that's guaranteed to them
-				// throughout the match
-				//
-				if ( CSGameRules()->IsPlayingAnyCompetitiveStrictRuleset() && !CSGameRules()->IsWarmupPeriod() )
-				{
-					if ( CCSGameRules::CQMMPlayerData_t *pQMM = CSGameRules()->QueuedMatchmakingPlayersDataFind( m_uiAccountId ) )
-					{
-						int nTeamArrayIndex = GetTeamNumber() - 2;
-						
-						if ( ( nTeamArrayIndex != TEAM_TERRORIST_BASE0 ) && ( nTeamArrayIndex != TEAM_CT_BASE0 ) )
-						{
-							Assert( 0 );
-						}
-						else
-						{
-							CCSGameRules::CQMMPlayerData_t::LoadoutSlotToDefIndexMap_t::IndexType_t idx = pQMM->m_mapLoadoutSlotToItem[ nTeamArrayIndex ].Find( slot );
-							if ( idx != CCSGameRules::CQMMPlayerData_t::LoadoutSlotToDefIndexMap_t::InvalidIndex() )
-							{
-								item_definition_index_t un16DefIndex = pQMM->m_mapLoadoutSlotToItem[ nTeamArrayIndex ].Element( idx );
-
-								if ( pResultItem->GetItemDefinition()->GetDefinitionIndex() != un16DefIndex )
-								{
-									// cached item does not match attempted purchase. give the base item instead of the one asked for.
-									pResultItem = NULL;
-									pOriginalItemDef = GetItemSchema( )->GetItemDefinition( un16DefIndex );
-									szWeaponName = pOriginalItemDef ? pOriginalItemDef->GetDefinitionName( ) : "";
-									bWeaponMismatch = true;
-								}
-							}
-							else if ( Inventory()->InventoryRetrievedFromSteamAtLeastOnce() ) // player hasn't bought a weapon from this slot yet. Cache it (but only if we got valid inventory from Steam)
-							{
-								pQMM->m_mapLoadoutSlotToItem[ nTeamArrayIndex ].Insert( slot, pResultItem->GetItemDefinition()->GetDefinitionIndex() );
-							}
-						}
-					}
-				}
-
-				// if the item didn't match, first look up the price in the item definition
-
-				if ( bWeaponMismatch )
-				{
-					int price = 0;
-
-					if ( pOriginalItemDef )
-					{
-						KeyValues *pkvAttrib = pOriginalItemDef->GetRawDefinition( )->FindKey( "attributes" );
-						if ( pkvAttrib )
-						{
-							price = V_atoi( pkvAttrib->GetString( "in game price" ) );
-						}
-					}
-
-					// this item had no price override in schema attributes so use the legacy class price from weaponinfo
-					if ( price == 0 )
-						price = pWeaponInfo->GetWeaponPrice( );
-
-					if ( !BAttemptToBuyCheckSufficientBalance( price ) )
-					{
-						result = BUY_CANT_AFFORD;
-					}
-					else // essentially means: (  GetAccountBalance( ) >= price )
-					{
-						AddAccount( -price, true, true, szWeaponName );
-						GiveNamedItem( szWeaponName, 0 );
-					}
-				}
-				else
-				{
-					AddAccount( -pWeaponInfo->GetWeaponPrice( pItem ), true, true, szWeaponName );
-					GiveNamedItem( szWeaponName, 0, pResultItem );
-				}
+				AddAccount( -pWeaponInfo->GetWeaponPrice( pItem ), true, true, szWeaponName );
+				GiveNamedItem( szWeaponName, 0, pResultItem );
 			}
 		}
 	}
@@ -12481,7 +12299,6 @@ CBaseEntity	*CCSPlayer::GiveNamedItem( const char *pchName, int iSubType /*= 0*/
 			}
 		}
 	}
-//#if !defined( NO_STEAM_GAMECOORDINATOR )
 	if ( pScriptItem && pScriptItem->IsValid() )
 	{
 		// Generate a weapon directly from that item
@@ -12501,7 +12318,6 @@ CBaseEntity	*CCSPlayer::GiveNamedItem( const char *pchName, int iSubType /*= 0*/
 			pItem = ItemGeneration()->GenerateRandomItem( &criteria, GetAbsOrigin(), vec3_angle );
 		}
 	}
-//#endif
 	if ( pItem == NULL )
 	{
 		// Trap for guns that 'exist' but never shipped.
@@ -15880,95 +15696,6 @@ CCSBot* CCSPlayer::FindNearestControllableBot( bool bMustBeValidObserverTarget )
 #endif // CONTROLABLE BOTS ENABLED
 
 
-
-void CCSPlayer::UpdateInventory( bool bInit )
-{
-#if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-	if ( IsFakeClient() )
-		return;
-
-	if ( bInit || !m_Inventory.GetSOC() )
-	{
-		if ( steamgameserverapicontext->SteamGameServer() )
-		{
-			CSteamID steamIDForPlayer;
-			if ( GetSteamID( &steamIDForPlayer ) )
-			{
-				CSInventoryManager()->SteamRequestInventory( &m_Inventory, steamIDForPlayer );
-			}
-		}
-	}
-
-	// If we have an SOCache, we've got a connection to the GC
-	bool bInvalid = true;
-	if ( m_Inventory.GetSOC() )
-	{
-		bInvalid = m_Inventory.GetSOC()->BIsInitialized() == false;
-	}
-	//m_Shared.SetLoadoutUnavailable( bInvalid );
-#endif
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Request this player's inventories from the steam backend
-//-----------------------------------------------------------------------------
-void CCSPlayer::UpdateOnRemove( void )
-{
-	BaseClass::UpdateOnRemove();
-
-#if !defined(NO_STEAM) && !defined( NO_STEAM_GAMECOORDINATOR )
-	m_Inventory.RemoveListener( this );
-	m_Inventory.Shutdown();
-#endif
-}
-
-#if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-//-----------------------------------------------------------------------------
-// Purpose: Steam has just notified us that the player changed his inventory
-//-----------------------------------------------------------------------------
-void CCSPlayer::InventoryUpdated( CPlayerInventory *pInventory )
-{
-	UpdateEquippedCoinFromInventory();
-	UpdateEquippedMusicFromInventory();
-	UpdateEquippedPlayerSprayFromInventory();
-	UpdatePersonaDataFromInventory();
-
-	//m_Shared.SetLoadoutUnavailable( false );
-
-	// Make sure we're wearing the right skin.
-	//SetPlayerModel();
-
-	GiveDefaultItems();
-}
-
-void OnInventoryUpdatedForSteamID( CSteamID steamID )
-{
-	if ( !steamID.IsValid() ) return;
-	if ( !steamID.BIndividualAccount() ) return;
-	if ( !steamID.GetAccountID() ) return;
-
-	extern CCSPlayer* FindPlayerFromAccountID( uint32 account_id );
-	if ( CCSPlayer *pPlayer = FindPlayerFromAccountID( steamID.GetAccountID() ) )
-	{
-		pPlayer->UpdateEquippedCoinFromInventory();
-		pPlayer->UpdateEquippedMusicFromInventory();
-		pPlayer->UpdateEquippedPlayerSprayFromInventory();
-		pPlayer->UpdatePersonaDataFromInventory();
-	}
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Requests that the GC confirm that this player is supposed to have 
-//			an SO cache on this gameserver and send it again if so.
-//-----------------------------------------------------------------------------
-void CCSPlayer::VerifySOCache()
-{
-	/** Removed for partner depot **/
-	return;
-}
-
-#endif //!defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-
 void CCSPlayer::IncrementFragCount( int nCount, int nHeadshots )
 {
 	// calculate frag count properly for a bot-controlled player
@@ -16442,32 +16169,9 @@ void CCSPlayer::SetRank( MedalCategory_t category, MedalRank_t rank )
 	m_rank.Set( category, rank );
 }
 
-void CCSPlayer::UpdateEquippedCoinFromInventory()
-{
-	m_bNeedToUpdateCoinFromInventory = true;
-}
-
 void CCSPlayer::SetMusicID( uint16 unMusicID )
 {
 	m_unMusicID.Set( unMusicID );
-}
-void CCSPlayer::UpdateEquippedMusicFromInventory()
-{
-	m_bNeedToUpdateMusicFromInventory = true;
-}
-
-void CCSPlayer::UpdateEquippedPlayerSprayFromInventory()
-{
-	m_bNeedToUpdatePlayerSprayFromInventory = true;
-}
-
-void CCSPlayer::UpdatePersonaDataFromInventory()
-{
-	m_bNeedToUpdatePersonaDataPublicFromInventory = true;
-}
-CEconPersonaDataPublic const * CCSPlayer::GetPersonaDataPublic() const
-{
-	return m_pPersonaDataPublic;
 }
 
 bool CCSPlayer::CanKickFromTeam( int kickTeam )

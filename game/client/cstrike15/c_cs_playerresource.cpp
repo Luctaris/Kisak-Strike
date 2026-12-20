@@ -102,12 +102,6 @@ C_CS_PlayerResource::C_CS_PlayerResource()
 //-----------------------------------------------------------------------------
 C_CS_PlayerResource::~C_CS_PlayerResource()
 {
-#if defined ENABLE_CLIENT_INVENTORIES_FOR_OTHER_PLAYERS
-	for ( int i = 0; i < Q_ARRAYSIZE( m_Inventory ); ++ i )
-	{
-		m_Inventory[i].Shutdown();
-	}
-#endif
 }
 
 bool C_CS_PlayerResource::IsVIP(int iIndex )
@@ -381,32 +375,6 @@ int C_CS_PlayerResource::GetMusicID( int iIndex )
 void C_CS_PlayerResource::OnDataChanged(DataUpdateType_t updateType)
 {
 	BaseClass::OnDataChanged( updateType );
-
-#if defined ENABLE_CLIENT_INVENTORIES_FOR_OTHER_PLAYERS
-	static XUID s_mySteamID = steamapicontext->SteamUser()->GetSteamID().ConvertToUint64();
-
-	// Request player inventories that we haven't requested yet regardless if they are in our out of PVS
-	for ( int i = 1; i <= MAX_PLAYERS; i ++ )
-	{
-		if ( ( m_Xuids[i] != INVALID_XUID ) && ( m_Xuids[i] != s_mySteamID ) )
-		{
-			bool bRequest = false;
-
-			if ( CSteamID( m_Xuids[i] ).GetAccountID() != CSteamID( m_Inventory[i].GetOwner().ID() ).GetAccountID() )
-				bRequest = true;
-			else if ( !m_Inventory[i].GetSOC() )
-				bRequest = true;
-			else if ( !m_Inventory[i].GetSOC()->BIsInitialized() || !m_Inventory[i].GetSOC()->BIsSubscribed() )
-				bRequest = true;
-
-			if ( bRequest )
-			{
-				// We need to request this user's inventory
-				CSInventoryManager()->SteamRequestInventory( &m_Inventory[i], CSteamID( m_Xuids[i] ) );
-			}
-		}
-	}
-#endif
 }
 
 bool C_CS_PlayerResource::EndMatchNextMapAllVoted( void )
@@ -550,13 +518,6 @@ int C_CS_PlayerResource::GetBotDifficulty( int index )
 {
 	return m_iBotDifficulty[index];
 }
-
-#if defined ENABLE_CLIENT_INVENTORIES_FOR_OTHER_PLAYERS
-CCSPlayerInventory * C_CS_PlayerResource::GetInventory( int index )
-{
-	return &m_Inventory[index];
-}
-#endif
 
 const wchar_t* C_CS_PlayerResource::GetDecoratedPlayerName( int index, wchar_t* buffer, int buffsize, EDecoratedPlayerNameFlag_t flags )
 {

@@ -17,7 +17,6 @@
 
 #if !defined(NO_STEAM)
 #include "steam/steam_api.h"
-#include "gcsdk/gcclientsdk.h"
 #endif // NO_STEAM
 
 
@@ -34,28 +33,12 @@ public:
 	bool Less( CEconItemView* const &src1, CEconItemView *const &src2, void *pCtx );
 };
 
-// A class that wants notifications when an inventory is updated
-class IInventoryUpdateListener : public GCSDK::ISharedObjectListener
-{
-public:
-	virtual void InventoryUpdated( CPlayerInventory *pInventory ) = 0;
-	virtual void SOCreated( const CSteamID & steamIDOwner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent ) OVERRIDE { InventoryUpdated( NULL ); }
-    virtual void PreSOUpdate( const CSteamID & steamIDOwner, GCSDK::ESOCacheEvent eEvent ) OVERRIDE
-    { /* do nothing */ }
-    virtual void SOUpdated( const CSteamID & steamIDOwner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent ) OVERRIDE { InventoryUpdated( NULL ); }
-    virtual void PostSOUpdate( const CSteamID & steamIDOwner, GCSDK::ESOCacheEvent eEvent ) OVERRIDE
-    { /* do nothing */ }
-    virtual void SODestroyed( const CSteamID & steamIDOwner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent ) OVERRIDE { InventoryUpdated( NULL ); }
-	virtual void SOCacheSubscribed( const CSteamID & steamIDOwner, GCSDK::ESOCacheEvent eEvent ) OVERRIDE { InventoryUpdated( NULL ); }
-	virtual void SOCacheUnsubscribed( const CSteamID & steamIDOwner, GCSDK::ESOCacheEvent eEvent ) OVERRIDE { InventoryUpdated( NULL ); }
-};
-
 //-----------------------------------------------------------------------------
 // Purpose: A single player's inventory. 
 //		On the client, the inventory manager contains an instance of this for the local player.
 //		On the server, each player contains an instance of this.
 //-----------------------------------------------------------------------------
-class CPlayerInventory : public GCSDK::ISharedObjectListener
+class CPlayerInventory
 {
 	DECLARE_CLASS_NOBASE( CPlayerInventory );
 public:
@@ -64,13 +47,8 @@ public:
 
 	void Shutdown( void );
 
-	// Returns true if this inventory has been filled out by Steam.
-	bool	InventoryRetrievedFromSteamAtLeastOnce( void ) const { return m_bGotItemsFromSteamAtLeastOnce; }
-	bool	InventorySubscribedToSteamCurrently( void ) const { return m_bCurrentlySubscribedToSteam; }
-
 	// Inventory access
-	GCSDK::SOID_t				GetOwner( void ) { return m_OwnerID; }
-	void						SetOwner( GCSDK::SOID_t& ownerID ) { m_OwnerID = ownerID; }
+	const CSteamID		&GetOwner( void ) const { return m_OwnerID; }
 	int					GetItemCount( void ) const { return m_Items.GetItemVector().Count(); }
 	int					GetDefaultEquippedDefinitionItemsCount( void ) const { return m_aDefaultEquippedDefinitionItems.Count(); }
 	virtual bool		CanPurchaseItems( int iItemCount ) const { return GetMaxItemCount() - GetItemCount() >= iItemCount; }
@@ -86,13 +64,9 @@ public:
 	virtual CEconItemView	*GetItemInLoadout( int iClass, int iSlot ) const { AssertMsg( 0, "Implement me!" ); return NULL; }
 
 	
-	// Get the item object cache data for the specified item
+	// Get the item data for the specified item
 	CEconItem			*GetSOCDataForItem( itemid_t iItemID );
 	const CEconItem		*GetSOCDataForItem( itemid_t iItemID ) const;
-	GCSDK::CGCClientSharedObjectCache	*GetSOC( void ) { return m_pSOCache; }
-
-	// tells the GC systems to forget about this listener
-	void				RemoveListener( GCSDK::ISharedObjectListener *pListener );
 
 	// Finds the item in our inventory that matches the specified global index
 	CEconItemView		*GetInventoryItemByItemID( itemid_t iIndex ) const;
@@ -111,37 +85,8 @@ public:
 	// Necessary if your inventory packs a bunch of info into the position instead of using it just as a position.
 	virtual int			ExtractInventorySortPosition( uint32 iBackendPosition ) { return iBackendPosition; }
 
-	// Recipe access
-	int									 GetRecipeCount( void ) const;
-	const CEconCraftingRecipeDefinition *GetRecipeDef( int iIndex ) const;
-	const CEconCraftingRecipeDefinition *GetRecipeDefByDefIndex( uint16 iDefIndex ) const;
-
-	int GetMaxCraftIngredientsNeeded( const CUtlVector< itemid_t >& vecCraftEconItems ) const;
-
-	void GetMarketCraftCompletionLink( const CUtlVector< itemid_t >& vecCraftItems, char *pchLink, int nNumChars ) const;
-
-	int GetPossibleCraftResultsCount( const CUtlVector< itemid_t >& vecCraftItems ) const;
-	int GetPossibleCraftResultsCount( const CUtlVector< CEconItem* >& vecCraftEconItems ) const;
-	const CEconCraftingRecipeDefinition *GetPossibleCraftResult( const CUtlVector< itemid_t >& vecCraftItems, int nIndex ) const;
-	int GetPossibleCraftResultID( const CUtlVector< itemid_t >& vecCraftItems, int nIndex ) const;
-	const wchar_t* GetPossibleCraftResultName( const CUtlVector< itemid_t >& vecCraftItems, int nIndex ) const;
-	const wchar_t* GetPossibleCraftResultDescription( const CUtlVector< itemid_t >& vecCraftItems, int nIndex ) const;
-	bool CanAddToCraftTarget( const CUtlVector< itemid_t >& vecCraftItems, itemid_t nNewItem ) const;
-	bool IsCraftReady( const CUtlVector< itemid_t >& vecCraftItems, int16 &nRecipe ) const;
-	void CraftIngredients( const CUtlVector< itemid_t >& vecCraftItems ) const;
-	void SetTargetCraftRecipe( int nRecipe ) { m_nTargetRecipe = nRecipe; }
-	int16 GetTargetCraftRecipe( void ) const { return m_nTargetRecipe; }
-
-	// Finds the item in our inventory that matches the specified global index
-	void ClearItemCustomName( itemid_t iIndex );
-
-	void WearItemSticker( itemid_t iIndex, int nSlot, float flStickerWearCurrent );
-
 	// Item access
 	uint32				GetItemCount( uint32 unItemDef );
-
-	// Item previews
-	virtual int			GetPreviewItemDef( void ) const { return 0; };
 
 	// Access helpers
 	virtual void		SOClear();
@@ -157,38 +102,16 @@ public:
 		k_EInventoryItemDestroyed,
 	};
 
-	// Made public for an inventory helper func
-	int					m_nTargetRecipe;
-
 protected:
-	// Inventory updating, called by the Inventory Manager only. If you want an inventory updated,
-	// use the SteamRequestX functions in CInventoryManager.
-	void				RequestInventory( GCSDK::SOID_t ID );
-	void				AddListener( GCSDK::ISharedObjectListener *pListener );
 	virtual void		RemoveItem( itemid_t iItemID );
-	bool				AddEconDefaultEquippedDefinition( CEconDefaultEquippedDefinitionInstanceClient *pDefaultEquippedDefinition );
 	bool				FilloutItemFromEconItem( CEconItemView *pScriptItem, CEconItem *pEconItem );
 	virtual void		SendInventoryUpdateEvent();
 	virtual void		OnHasNewItems() {}
 	virtual void		OnItemChangedPosition( CEconItemView *pItem, uint32 iOldPos ) { return; }
 
-	virtual void		SOCreated( const CSteamID & steamIDOwner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent ) OVERRIDE;
-    virtual void        PreSOUpdate( const CSteamID & steamIDOwner, GCSDK::ESOCacheEvent eEvent ) OVERRIDE;
-    virtual void		SOUpdated(const CSteamID & steamIDOwner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent ) OVERRIDE;
-    virtual void        PostSOUpdate( const CSteamID & steamIDOwner, GCSDK::ESOCacheEvent eEvent ) OVERRIDE;
-    virtual void		SODestroyed( const CSteamID & steamIDOwner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent ) OVERRIDE;
-	virtual void		SOCacheSubscribed( const CSteamID & steamIDOwner, GCSDK::ESOCacheEvent eEvent ) OVERRIDE;
-	virtual void		SOCacheUnsubscribed( const CSteamID & steamIDOwner, GCSDK::ESOCacheEvent eEvent ) OVERRIDE;
-
-	virtual void		ValidateInventoryPositions( void );
-
-
-
-
 	// Derivable Inventory hooks
 	virtual void		ItemHasBeenUpdated( CEconItemView *pItem, bool bUpdateAckFile, bool bWriteAckFile, EInventoryItemEvent eEventType );
 	virtual void		ItemIsBeingRemoved( CEconItemView *pItem ) { return; }
-	virtual void		DefaultEquippedDefinitionHasBeenUpdated( CEconDefaultEquippedDefinitionInstanceClient *pDefaultEquippedDefinition );
 	virtual void		MarkSetItemDescriptionsDirty( int nItemSetIndex );
 
 	// Get the index for the item in our inventory utlvector
@@ -197,8 +120,8 @@ protected:
 
 
 protected:
-	// The SharedObject Id of the player who owns this inventory
-	GCSDK::SOID_t m_OwnerID;
+	// The player who owns this inventory
+	CSteamID m_OwnerID;
 
 	CUtlVector< CEconItemView*> m_aDefaultEquippedDefinitionItems;
 
@@ -216,7 +139,7 @@ protected:
 		const ItemIdToItemMap_t& GetItemMap( void ) const { return m_mapItemIDToItemView; }
 
 	private:
-		// The items the player has in his inventory, received from steam.
+		// The items the player has in his inventory
 		CUtlVector< CEconItemView*> m_vecInventoryItems;
 
 		// Copies of pointers in vector for faster lookups
@@ -224,13 +147,6 @@ protected:
 	};
 
 	CItemContainers	m_Items;
-
-	int			m_iPendingRequests;
-	bool		m_bGotItemsFromSteamAtLeastOnce, m_bCurrentlySubscribedToSteam;
-
-	GCSDK::CGCClientSharedObjectCache	  *m_pSOCache;
-
-	CUtlVector<GCSDK::ISharedObjectListener *> m_vecListeners;
 
 	friend class CInventoryManager;
 };
@@ -245,18 +161,11 @@ public:
 	CInventoryManager( void );
 	virtual ~CInventoryManager() {}
 
-	// Adds the inventory to the list of inventories that should be maintained.
-	// This causes the game to load the items for the SteamID into this inventory.
-	// NOTE: This fires off a request to Steam. The data will not be filled out immediately.
-	void SteamRequestInventory( CPlayerInventory *pInventory, CSteamID pSteamID, IInventoryUpdateListener *pListener = NULL );
-	void RegisterPlayerInventory( CPlayerInventory *pInventory, IInventoryUpdateListener *pListener = NULL, CSteamID* pSteamID = NULL );
-
-	void PreInitGC();
-	void PostInitGC();
+	// Adds the inventory to the list of inventories that GetInventoryForAccount() looks through.
+	void RegisterPlayerInventory( CPlayerInventory *pInventory, const CSteamID &steamIDOwner );
 
 #ifdef CLIENT_DLL
 	void	DeleteItem( itemid_t iItemID, bool bRecycle=false );
-	int		DeleteUnknowns( CPlayerInventory *pInventory );
 #endif
 
 public:
@@ -272,8 +181,6 @@ public:
 	virtual void InsertMaterialGenerationJob( CEconItemView *pItemView );
 	virtual void OnDestroyEconItemView( CEconItemView *pItemView );
 #endif
-
-	void GameServerSteamAPIActivated();
 
 	virtual CPlayerInventory *GetInventoryForAccount( uint32 iAccountID );
 
@@ -294,15 +201,12 @@ public:
 	// local player entity, because players need to access it while not being connected to a server.
 	// Override GetLocalInventory() in your inventory manager and return your custom local inventory.
 	//-----------------------------------------------------------------------
-	virtual void				UpdateLocalInventory( void );
 	virtual CPlayerInventory	*GetLocalInventory( void ) { return NULL; }
 
 	// The local inventory is used to track discards & responses to. We need to
 	// make a decision about inventory space right after sending a delete request,
 	// so we predict the request will work.
 	void				OnItemDeleted( CPlayerInventory *pInventory ) { if ( pInventory == GetLocalInventory() ) m_iPredictedDiscards--; }
-
-	static void			SendGCConnectedEvent( void );
 
 	// Returns the item at the specified backpack position
 	virtual CEconItemView	*GetItemByBackpackPosition( int iBackpackPosition );
@@ -319,15 +223,10 @@ public:
 	void				SortBackpackFinished( void );
 	bool				IsInBackpackSort( void ) { return m_bInBackpackSort; }
 
-	void				PredictedBackpackPosFilled( int iBackpackPos );
-
 	// Tell the backend to move an item to a specified backend position
 	virtual void		UpdateInventoryPosition( CPlayerInventory *pInventory, uint64 ulItemID, uint32 unNewInventoryPos );
 
 	virtual void		UpdateInventoryEquippedState( CPlayerInventory *pInventory, uint64 ulItemID, equipped_class_t unClass, equipped_slot_t unSlot, bool bSwap = false );
-
-	void				BeginBackpackPositionTransaction();
-	void				EndBackpackPositionTransaction();
 
 	//-----------------------------------------------------------------------
 	// CLIENT PICKUP UI HANDLING
@@ -388,12 +287,7 @@ protected:
 	//-----------------------------------------------------------------------
 	// Inventory registry
 	void DeregisterInventory( CPlayerInventory *pInventory );
-	struct inventories_t
-	{
-		CPlayerInventory			*pInventory;
-		IInventoryUpdateListener	*pListener;
-	};
-	CUtlVector<inventories_t>	m_pInventories;
+	CUtlVector<CPlayerInventory *>	m_pInventories;
 
 	friend class CPlayerInventory;
 
@@ -404,14 +298,7 @@ protected:
 	// Keep track of the number of items we've tried to discard, but haven't recieved responses on
 	int			m_iPredictedDiscards;
 
-	typedef CUtlMap< uint32, CUtlString, int > tPersonaNamesByAccountID;
-	tPersonaNamesByAccountID m_mapPersonaNamesCache;
-
 	bool		m_bInBackpackSort;
-
-	// Allows transaction item updating when moving many items
-	CMsgSetItemPositions m_itemPositions;
-	bool m_bIsBatchingPositions;
 
 private:
 	CON_COMMAND_MEMBER_F( CInventoryManager, "econ_clear_inventory_images", ClearLocalInventoryImages, "clear the local inventory images (they will regenerate)", FCVAR_CLIENTDLL );

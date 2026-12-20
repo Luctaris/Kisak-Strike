@@ -24,9 +24,6 @@
 #else
 #include "cs_player.h"
 #endif
-#include "econ_game_account_client.h"
-#include "gcsdk/gcclientsdk.h"
-#include "econ_gcmessages.h"
 #include "cs_gamerules.h"
 #include "econ_item.h"
 #include "game_item_schema.h"
@@ -37,8 +34,6 @@
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-using namespace GCSDK;
 
 #ifdef CLIENT_DLL
 
@@ -631,10 +626,10 @@ CCSPlayerInventory *CCSInventoryManager::GetInventoryForPlayer( const CSteamID &
 {
 	for ( int i = 0; i < m_pInventories.Count(); i++ )
 	{
-		if ( m_pInventories[i].pInventory->GetOwner() != playerID )
+		if ( m_pInventories[i]->GetOwner() != playerID )
 			continue;
 
-		return assert_cast<CCSPlayerInventory*>( m_pInventories[i].pInventory );
+		return assert_cast<CCSPlayerInventory*>( m_pInventories[i] );
 	}
 
 	return NULL;
@@ -682,16 +677,12 @@ void CCSInventoryManager::UpdateUnacknowledgedItems( void )
 	// Acknowledge items on the GC that we've acked on the client but are still in the unacked position
 	if ( vecItemsAckedOnClientOnly.Count() > 0 )
 	{
-		BeginBackpackPositionTransaction(); // Batch up the position information
-
 		// We're not forcing the player to make room yet. Just show the pickup panel.
 		for ( int i = 0; i < vecItemsAckedOnClientOnly.Count(); i++ )
 		{
 			// Then move it to the first empty backpack position
 			SetItemBackpackPosition( vecItemsAckedOnClientOnly[i], 0, false, true );
 		}
-
-		EndBackpackPositionTransaction(); // Transmit the item update
 	}
 }
 
@@ -702,8 +693,6 @@ void CCSInventoryManager::AcknowledgeUnacknowledgedItems( void )
 {
 	if ( !m_UnacknowledgedItems.Count() )
 		return;
-
-	BeginBackpackPositionTransaction(); // Batch up the position information
 
 	// We're not forcing the player to make room yet. Just show the pickup panel.
 	for ( int i = 0; i < m_UnacknowledgedItems.Count(); i++ )
@@ -718,8 +707,6 @@ void CCSInventoryManager::AcknowledgeUnacknowledgedItems( void )
 		// Then move it to the first empty backpack position
 		SetItemBackpackPosition( m_UnacknowledgedItems[i], 0, false, true );
 	}
-
-	EndBackpackPositionTransaction(); // Transmit the item update
 }
 
 //-----------------------------------------------------------------------------
@@ -730,8 +717,6 @@ bool CCSInventoryManager::AcknowledgeUnacknowledgedItem( itemid_t ui64ItemID )
 	if ( !m_UnacknowledgedItems.Count() )
 		return false;
 
-	BeginBackpackPositionTransaction(); // Batch up the position information
-
 	// We're not forcing the player to make room yet. Just show the pickup panel.
 	FOR_EACH_VEC( m_UnacknowledgedItems, i )
 	{
@@ -741,8 +726,6 @@ bool CCSInventoryManager::AcknowledgeUnacknowledgedItem( itemid_t ui64ItemID )
 
 			SetItemBackpackPosition( m_UnacknowledgedItems[ i ], 0, false, true );
 
-			EndBackpackPositionTransaction(); // Transmit the item update
-			
 			return true;	// success!
 		}
 	}
@@ -974,106 +957,9 @@ CCSPlayerInventory::CCSPlayerInventory()
 	m_nActiveQuestID = 0;
 }
 
-
-static void Helper_NotifyMyPersonaInventoryUpdated( const CSteamID &steamIDOwner )
-{
-	/** Removed for partner depot **/
-};
-
-
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CCSPlayerInventory::SOCreated( GCSDK::SOID_t owner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent )
-{
-    CSteamID steamIDOwner( owner.ID() );
-
-    BaseClass::SOCreated( steamIDOwner, pObject, eEvent );
-
-	Helper_NotifyMyPersonaInventoryUpdated( steamIDOwner );
-
-	if ( pObject->GetTypeID() == CEconItem::k_nTypeID )
-	{
-		CEconItem *pEconItem = ( CEconItem * ) pObject;
-
-		// Update current quest if this is the op coin!
-		switch ( pEconItem->GetDefinitionIndex() )
-		{
-		case MEDAL_SEASON_COIN_BRONZE:
-		case MEDAL_SEASON_COIN_SILVER:
-		case MEDAL_SEASON_COIN_GOLD:
-			RefreshActiveQuestID();
-		}
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CCSPlayerInventory::SODestroyed( GCSDK::SOID_t owner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent )
-{
-    CSteamID steamIDOwner( owner.ID() );
-
-    BaseClass::SODestroyed( steamIDOwner, pObject, eEvent );
-
-	Helper_NotifyMyPersonaInventoryUpdated( steamIDOwner );
-
-	if ( pObject->GetTypeID() == CEconItem::k_nTypeID )
-	{
-		CEconItem *pEconItem = ( CEconItem * ) pObject;
-
-		// Update current quest if this is the op coin!
-		switch ( pEconItem->GetDefinitionIndex() )
-		{
-		case MEDAL_SEASON_COIN_BRONZE:
-		case MEDAL_SEASON_COIN_SILVER:
-		case MEDAL_SEASON_COIN_GOLD:
-			RefreshActiveQuestID();
-		}
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CCSPlayerInventory::SOUpdated( GCSDK::SOID_t owner, const GCSDK::CSharedObject *pObject, GCSDK::ESOCacheEvent eEvent )
-{
-    CSteamID steamIDOwner( owner.ID() );
-
-    BaseClass::SOUpdated( steamIDOwner, pObject, eEvent );
-
-	Helper_NotifyMyPersonaInventoryUpdated( steamIDOwner );
-
-	if ( pObject->GetTypeID() == CEconItem::k_nTypeID )
-	{
-		CEconItem *pEconItem = ( CEconItem * ) pObject;
-
-#ifdef CLIENT_DLL
-		// Clear out any predicted backpack slots when items move into them
-		int iBackpackPos = CSInventoryManager()->GetBackpackPositionFromBackend( pEconItem->GetInventoryToken() );
-		CSInventoryManager()->PredictedBackpackPosFilled( iBackpackPos );
-
-		if ( eEvent == eSOCacheEvent_Incremental )
-		{
-			pEconItem->SetSOUpdateFrame( gpGlobals->framecount );
-		}
-#endif // CLIENT_DLL
-
-		// Update current quest if this is the op coin!
-		switch ( pEconItem->GetDefinitionIndex() )
-		{
-		case MEDAL_SEASON_COIN_BRONZE:
-		case MEDAL_SEASON_COIN_SILVER:
-		case MEDAL_SEASON_COIN_GOLD:
-			RefreshActiveQuestID();
-		}
-	}
-}
-
-
-
 float CCSPlayerInventory::FindInventoryItemWithMaxAttributeValue( char const *szItemType, char const *szAttrClass, CEconItemView **ppItemFound /* = NULL */ )
 {
 	if ( !szAttrClass || szAttrClass[ 0 ] == '\0' )
@@ -1337,41 +1223,6 @@ void CCSPlayerInventory::OnHasNewItems()
 #endif
 #endif // _DEBUG
 
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CCSPlayerInventory::ValidateInventoryPositions( void )
-{
-	BaseClass::ValidateInventoryPositions();
-
-#ifdef CLIENT_DLL
-	bool bHasNewItems = false;
-	// First, check for duplicate positions
-	const CUtlVector<CEconItemView*> &vecItems = m_Items.GetItemVector();
-	FOR_EACH_VEC_BACK( vecItems, i )
-	{
-		uint32 iPosition = vecItems[ i ]->GetInventoryPosition();
-
-		// Waiting to be acknowledged?
-		if ( IsUnacknowledged(iPosition) )
-		{
-			bHasNewItems = true;
-			continue;
-		}
-
-	}
-	if ( bHasNewItems )
-	{
-		OnHasNewItems();
-	}
-#endif
-}
-
-void CCSPlayerInventory::SOCacheSubscribed( GCSDK::SOID_t owner, GCSDK::ESOCacheEvent eEvent )
-{
-	BaseClass::SOCacheSubscribed( owner.ID(), eEvent );
-}
-
 #ifdef CLIENT_DLL
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -1408,9 +1259,8 @@ void CCSPlayerInventory::DumpInventoryToConsole( bool bRoot )
 #ifdef CLIENT_DLL
 		Msg("(CLIENT) Inventory:\n");
 #else
-		Msg("(SERVER) Inventory for account (%d):\n", CSteamID( m_OwnerID.ID() ).GetAccountID() );
+		Msg("(SERVER) Inventory for account (%d):\n", m_OwnerID.GetAccountID() );
 #endif
-		Msg("  Version: %llu:\n", m_pSOCache ? m_pSOCache->GetVersion() : -1 );
 	}
 
 	int iCount = m_Items.GetItemVector().Count();
@@ -1475,86 +1325,6 @@ CEconItemView* CCSPlayerInventory::GetItemInLoadoutFilteredByProhibition( int iT
 	return pItem;
 }
 
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-CEconGameAccountClient *GetSOCacheGameAccountClient( CGCClientSharedObjectCache *pSOCache )
-{
-	if ( !pSOCache )
-		return NULL;
-
-	CSharedObjectTypeCache *pTypeCache = pSOCache->FindTypeCache( CEconGameAccountClient::k_nTypeID );
-	if ( !pTypeCache || pTypeCache->GetCount() != 1 )
-		return NULL;
-
-	CEconGameAccountClient *pGameAccountClient = (CEconGameAccountClient*)pTypeCache->GetObject( 0 );
-	return pGameAccountClient;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CCSPlayerInventory::GetPreviewItemDef( void ) const
-{
-#if ECON_JOB_RENTAL_PREVIEW_SUPPORTED
-	CEconGameAccountClient *pGameAccountClient = GetSOCacheGameAccountClient( m_pSOCache );
-	if ( !pGameAccountClient  )
-		return 0;
-
-	return pGameAccountClient->Obj().preview_item_def();
-#else
-	return 0;
-#endif
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-bool CCSPlayerInventory::CanPurchaseItems( int iItemCount ) const
-{
-#if 1
-	return BaseClass::CanPurchaseItems( iItemCount );
-#else
-	// If we're not a free trial account, we fall back to our default logic of "do
-	// we have enough empty slots?".
-	CEconGameAccountClient *pGameAccountClient = GetSOCacheGameAccountClient( m_pSOCache );
-	if ( !pGameAccountClient || !pGameAccountClient->Obj().trial_account() )
-		return BaseClass::CanPurchaseItems( iItemCount );
-
-	// We're a free trial account, so when we purchase these items, our inventory
-	// will actually expand. We check to make sure that we have room for these
-	// items against what will be our new maximum backpack size, not our current
-	// backpack limit.
-	int iNewItemCount			   = GetItemCount() + iItemCount,
-		iAfterPurchaseMaxItemCount = DEFAULT_NUM_BACKPACK_SLOTS
-								   + (pGameAccountClient ? pGameAccountClient->Obj().additional_backpack_slots() : 0);
-
-	return iNewItemCount <= iAfterPurchaseMaxItemCount;
-#endif
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int	CCSPlayerInventory::GetMaxItemCount( void ) const
-{
-	int iMaxItems = DEFAULT_NUM_BACKPACK_SLOTS;
-
-	CEconGameAccountClient *pGameAccountClient = GetSOCacheGameAccountClient( m_pSOCache );
-	if ( pGameAccountClient )
-	{
-#if 0
-		if ( pGameAccountClient->Obj().trial_account() )
-		{
-			// Currently it thinks everyone is a trial account, so just give everyone the full space!
-			//iMaxItems = DEFAULT_NUM_BACKPACK_SLOTS_FREE_TRIAL_ACCOUNT;
-		}
-#endif
-		iMaxItems += pGameAccountClient->Obj().additional_backpack_slots();
-	}
-	return Min( iMaxItems, MAX_NUM_BACKPACK_SLOTS );
-}
 
 #ifdef CLIENT_DLL
 //-----------------------------------------------------------------------------
@@ -1745,31 +1515,13 @@ void CCSPlayerInventory::ItemHasBeenUpdated( CEconItemView *pItem, bool bUpdateA
 
 #if defined(CLIENT_DLL) && defined(INCLUDE_SCALEFORM)
 	// Assert that this item belongs to this inventory and store the mapping to owner
-	CSteamID owner( this->GetOwner().ID() );
+	CSteamID owner = GetOwner();
 	Assert( pItem->GetAccountID() == owner.GetAccountID() );
 	g_ScaleformInventoryImageProviderImpl.m_mapItems2Owners.InsertOrReplace( pItem->GetItemID(), owner.ConvertToUint64() );
 
 	// Make sure that the item inventory image is updated no that the item can be found in the mapping
 	g_pScaleformUI->InventoryImageUpdate( pItem->GetItemID(), g_pIScaleformInventoryImageProvider );
 #endif
-}
-
-void CCSPlayerInventory::DefaultEquippedDefinitionHasBeenUpdated( CEconDefaultEquippedDefinitionInstanceClient *pDefaultEquippedDefinition )
-{
-	BaseClass::DefaultEquippedDefinitionHasBeenUpdated( pDefaultEquippedDefinition );
-
-	if ( pDefaultEquippedDefinition->Obj().item_definition() == LOADOUT_SLOT_USE_BASE_ITEM )
-		return;
-
-	int unSlot = pDefaultEquippedDefinition->Obj().slot_id();
-	if ( unSlot == INVALID_EQUIPPED_SLOT )
-		return;
-
-	int nTeam = pDefaultEquippedDefinition->Obj().class_id();
-	if ( nTeam < 0 || nTeam >= LOADOUT_COUNT )
-		return;
-
-	m_LoadoutItems[ nTeam ][ unSlot ] = LOADOUT_SLOT_USE_BASE_ITEM;
 }
 
 //-----------------------------------------------------------------------------
@@ -1790,17 +1542,4 @@ void CCSPlayerInventory::ItemIsBeingRemoved( CEconItemView *pItem )
 			}
 		}
 	}
-}
-
-bool CCSPlayerInventory::IsMissionRefuseAllowed( void ) const
-{
-#if 1
-	return false;
-#else
-	CEconGameAccountClient *pGameAccountClient = GetSOCacheGameAccountClient( m_pSOCache );
-	if ( !pGameAccountClient  )
-		return false;
-
-	return ( 1 == pGameAccountClient->Obj().mission_refuse_allowed() );
-#endif
 }

@@ -9,7 +9,6 @@ include(${CMAKE_MODULE_PATH}/source_dll_base.cmake)
 include(${CMAKE_MODULE_PATH}/protobuf_builder.cmake)
 
 #TargetBuildAndAddProtosInFolder( ${OUTBINNAME} ${SRCDIR}/common ${ESRCDIR}/${GENERATED_PROTO_DIR} )
-TargetBuildAndAddProto( ${OUTBINNAME} "${SRCDIR}/common/engine_gcmessages.proto" "${GENERATED_PROTO_DIR}" )
 TargetBuildAndAddProto( ${OUTBINNAME} "${SRCDIR}/common/netmessages.proto" "${GENERATED_PROTO_DIR}" )
 TargetBuildAndAddProto( ${OUTBINNAME} "${SRCDIR}/common/network_connection.proto" "${GENERATED_PROTO_DIR}" )
 

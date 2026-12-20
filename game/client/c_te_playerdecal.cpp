@@ -23,6 +23,7 @@
 #include "tier0/vprof.h"
 #include "playerdecals_signature.h"
 #include "tier1/callqueue.h"
+#include "tier1/fmtstr.h"
 #include "engine/decal_flags.h"
 #if defined( INCLUDE_SCALEFORM )
 #include "cstrike15/Scaleform/HUD/sfhud_rosettaselector.h"

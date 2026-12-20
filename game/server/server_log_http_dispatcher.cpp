@@ -8,6 +8,8 @@
 #include "gameinterface.h"
 #include "matchmaking/imatchframework.h"
 #include "engine/inetsupport.h"
+#include "tier0/t0constants.h"
+#include "tier1/fmtstr.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"

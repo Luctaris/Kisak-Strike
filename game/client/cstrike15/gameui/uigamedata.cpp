@@ -30,7 +30,6 @@
 #include "filesystem/IXboxInstaller.h"
 #include "inputsystem/iinputsystem.h"
 #include <time.h>
-#include <gc_clientsystem.h>
 #include "messagebox_scaleform.h"
 
 
@@ -63,9 +62,6 @@
 
 #include "cdll_client_int.h"
 
-#include "cstrike15_gcmessages.pb.h"
-#include "cstrike15_gcconstants.h"
-#include "engine/inetsupport.h"
 
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -895,22 +891,6 @@ bool CUIGameData::IsActiveSplitScreenPlayerSpectating( void )
 	return false;
 }
 
-struct ServerCookie_t
-{
-	uint64 m_uiCookie;
-	double m_dblTimeCached;
-};
-CUtlMap< uint64, ServerCookie_t, int32, CDefLess< uint64 > > g_mapServerCookies;
-static uint64 Helper_GetServerCookie( uint64 gsid )
-{
-	int32 i = g_mapServerCookies.Find( gsid );
-	if ( i == g_mapServerCookies.InvalidIndex() )
-		return 0;
-	if ( Plat_FloatTime() - g_mapServerCookies.Element( i ).m_dblTimeCached > 60.0f )
-		return 0;
-	return g_mapServerCookies.Element( i ).m_uiCookie;
-}
-
 void CUIGameData::OnEvent( KeyValues *pEvent )
 {
 	char const *szEvent = pEvent->GetName();
@@ -1115,92 +1095,6 @@ void CUIGameData::OnEvent( KeyValues *pEvent )
 		engine->ExecuteClientCmd( "disconnect" );
 	}
 }
-
-class ClientJob_EMsgGCCStrike15_v2_ClientRequestJoinFriendData : public GCSDK::CGCClientJob
-{
-public:
-	explicit ClientJob_EMsgGCCStrike15_v2_ClientRequestJoinFriendData( GCSDK::CGCClient *pGCClient ) : GCSDK::CGCClientJob( pGCClient )
-	{
-	}
-
-	virtual bool BYieldingRunJobFromMsg( GCSDK::IMsgNetPacket *pNetPacket )
-	{
-		GCSDK::CProtoBufMsg<CMsgGCCStrike15_v2_ClientRequestJoinFriendData> msg( pNetPacket );
-
-		if ( msg.Body().has_errormsg() )
-		{
-			RemapText_t arrText[] = {
-				{ "Game is full", "#SFUI_DisconnectReason_LobbyFull", RemapText_t::MATCH_FULL },
-				{ "Certified server required", "#SFUI_DisconnectReason_CertifiedServerRequired", RemapText_t::MATCH_FULL },
-				{ "Certified server denied", "#SFUI_DisconnectReason_CertifiedServerDenied", RemapText_t::MATCH_FULL },
-				{ "PW server required", "#SFUI_DisconnectReason_PWServerRequired", RemapText_t::MATCH_FULL },
-				{ "PW server denied", "#SFUI_DisconnectReason_PWServerDenied", RemapText_t::MATCH_FULL },
-				{ NULL, NULL, RemapText_t::MATCH_FULL }
-			};
-			char const *szReason = RemapText_t::RemapRawText( arrText, msg.Body().errormsg().c_str() );
-
-#if defined( INCLUDE_SCALEFORM )
-            CMessageBoxScaleform::UnloadAllDialogs( true );
-#endif
-            BasePanel()->RestoreMainMenuScreen();
-#if defined( INCLUDE_SCALEFORM )
-            CCommandMsgBox::CreateAndShow( "#SFUI_Disconnect_Title", szReason, true );
-#endif
-            return false;
-		}
-
-		if ( msg.Body().res().serverid() )
-		{
-			ServerCookie_t sc = { msg.Body().res().reservationid(), Plat_FloatTime() };
-			g_mapServerCookies.InsertOrReplace( msg.Body().res().serverid(), sc );
-		}
-
-		return true;
-	}
-};
-GC_REG_CLIENT_JOB( ClientJob_EMsgGCCStrike15_v2_ClientRequestJoinFriendData, k_EMsgGCCStrike15_v2_ClientRequestJoinFriendData );
-
-class ClientJob_EMsgGCCStrike15_v2_ClientRequestJoinServerData : public GCSDK::CGCClientJob
-{
-public:
-	explicit ClientJob_EMsgGCCStrike15_v2_ClientRequestJoinServerData( GCSDK::CGCClient *pGCClient ) : GCSDK::CGCClientJob( pGCClient )
-	{
-	}
-
-	virtual bool BYieldingRunJobFromMsg( GCSDK::IMsgNetPacket *pNetPacket )
-	{
-		GCSDK::CProtoBufMsg<CMsgGCCStrike15_v2_ClientRequestJoinServerData> msg( pNetPacket );
-
-		if ( msg.Body().has_errormsg() )
-		{
-			RemapText_t arrText[] = {
-				{ "Game is full", "#SFUI_DisconnectReason_LobbyFull", RemapText_t::MATCH_FULL },
-				{ "Certified server required", "#SFUI_DisconnectReason_CertifiedServerRequired", RemapText_t::MATCH_FULL },
-				{ "Certified server denied", "#SFUI_DisconnectReason_CertifiedServerDenied", RemapText_t::MATCH_FULL },
-				{ "PW server required", "#SFUI_DisconnectReason_PWServerRequired", RemapText_t::MATCH_FULL },
-				{ "PW server denied", "#SFUI_DisconnectReason_PWServerDenied", RemapText_t::MATCH_FULL },
-				{ NULL, NULL, RemapText_t::MATCH_FULL }
-			};
-			char const *szReason = RemapText_t::RemapRawText( arrText, msg.Body().errormsg().c_str() );
-
-#if defined( INCLUDE_SCALEFORM )
-            CMessageBoxScaleform::UnloadAllDialogs( true );
-#endif
-            BasePanel()->RestoreMainMenuScreen();
-#if defined( INCLUDE_SCALEFORM )
-            CCommandMsgBox::CreateAndShow( "#SFUI_Disconnect_Title", szReason, true );
-#endif
-			return false;
-		}
-
-		ServerCookie_t sc = { msg.Body().res().reservationid(), Plat_FloatTime() };
-		g_mapServerCookies.InsertOrReplace( msg.Body().serverid(), sc );
-
-		return true;
-	}
-};
-GC_REG_CLIENT_JOB( ClientJob_EMsgGCCStrike15_v2_ClientRequestJoinServerData, k_EMsgGCCStrike15_v2_ClientRequestJoinServerData );
-
 
 
 //////////////////////////////////////////////////////////////////////////

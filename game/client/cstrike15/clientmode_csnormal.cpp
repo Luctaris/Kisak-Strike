@@ -3248,36 +3248,6 @@ bool __MsgFunc_PlayerDecalDigitalSignature( const CCSUsrMsg_PlayerDecalDigitalSi
 	return true;
 }
 
-class ClientJob_EMsgGCCStrike15_v2_ClientPlayerDecalSign : public GCSDK::CGCClientJob
-{
-public:
-	explicit ClientJob_EMsgGCCStrike15_v2_ClientPlayerDecalSign( GCSDK::CGCClient *pGCClient ) : GCSDK::CGCClientJob( pGCClient )
-	{
-	}
-
-	virtual bool BYieldingRunJobFromMsg( GCSDK::IMsgNetPacket *pNetPacket )
-	{
-		GCSDK::CProtoBufMsg<CMsgGCCStrike15_v2_ClientPlayerDecalSign> msg( pNetPacket );
-#ifdef _DEBUG
-		DevMsg( "Client decal signature (%llu) T%u = [%u b]\n", msg.Body().itemid(),
-			msg.Body().data().rtime(), msg.Body().data().signature().size() );
-#endif
-		if ( !msg.Body().data().signature().size() )
-			return false;
-		if ( !BValidateClientPlayerDecalSignature( msg.Body().data() ) )
-			return false;
-
-		CSVCMsg_UserMessage_t um;
-		CCSUsrMsg_PlayerDecalDigitalSignature gameMsg;
-		gameMsg.mutable_data()->CopyFrom( msg.Body().data() );
-		if ( BSerializeUserMessageToSVCMSG( um, CS_UM_PlayerDecalDigitalSignature, gameMsg ) )
-			engine->SendMessageToServer( &um );
-
-		return true;
-	}
-};
-GC_REG_CLIENT_JOB( ClientJob_EMsgGCCStrike15_v2_ClientPlayerDecalSign, k_EMsgGCCStrike15_v2_ClientPlayerDecalSign );
-
 void PlayerDecalDataSendActionSprayToServer( int nSlot )
 {
 	CCSPlayerInventory* pPlayerInv = CSInventoryManager()->GetLocalCSInventory();

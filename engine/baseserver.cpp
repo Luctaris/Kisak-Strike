@@ -232,12 +232,7 @@ static ConVar   sv_reservation_grace( "sv_reservation_grace", "5", 0, "Time in s
 ConVar			sv_steamgroup( "sv_steamgroup", "", FCVAR_NOTIFY | FCVAR_RELEASE, "The ID of the steam group that this server belongs to. You can find your group's ID on the admin profile page in the steam community.", SvGameDataChangeCallback );
 ConVar			sv_steamgroup_exclusive( "sv_steamgroup_exclusive", "0", FCVAR_RELEASE, "If set, only members of Steam group will be able to join the server when it's empty, public people will be able to join the server only if it has players." );
 
-static void SvMmQueueReservationChanged( IConVar *pConVar, const char *pOldValue, float flOldValue )
-{
-	if ( serverGameDLL )
-		serverGameDLL->UpdateGCInformation();
-}
-ConVar			sv_mmqueue_reservation( "sv_mmqueue_reservation", "", FCVAR_DEVELOPMENTONLY | FCVAR_DONTRECORD, "Server queue reservation", SvMmQueueReservationChanged );
+ConVar			sv_mmqueue_reservation( "sv_mmqueue_reservation", "", FCVAR_DEVELOPMENTONLY | FCVAR_DONTRECORD, "Server queue reservation" );
 ConVar			sv_mmqueue_reservation_timeout( "sv_mmqueue_reservation_timeout", "21", FCVAR_DEVELOPMENTONLY, "Time in seconds before mmqueue reservation expires.", true, 5.0f, true, 180.0f );
 ConVar			sv_mmqueue_reservation_extended_timeout( "sv_mmqueue_reservation_extended_timeout", "21", FCVAR_DEVELOPMENTONLY, "Extended time in seconds before mmqueue reservation expires.", true, 5.0f, true, 180.0f );
 
@@ -2082,32 +2077,11 @@ void CBaseServer::ReplyReservationCheckRequest( const ns_address &adr, bf_read &
 		{
 			uiAwaitingClients = uiActualAwaitingClients;
 
-			if ( bThisClientJustConfirmed && serverGameDLL )
+			if ( bThisClientJustConfirmed && !uiActualAwaitingClients )
 			{
-				// Report to the GC the new level of confirmations
-				CUtlVector< uint32 > arrConfirmedAccounts;
-				arrConfirmedAccounts.EnsureCapacity( m_arrReservationPlayers.Count() );
-				uint32 uiMinReservationLevel = 0xFFFFu;
-				for ( int jj = 0; jj < m_arrReservationPlayers.Count(); ++ jj )
-				{
-					if ( m_arrReservationPlayers[jj].m_uiReservationStage < uiMinReservationLevel )
-						uiMinReservationLevel = m_arrReservationPlayers[jj].m_uiReservationStage;
-				}
-				for ( int jj = 0; jj < m_arrReservationPlayers.Count(); ++ jj )
-				{
-					if ( ( m_arrReservationPlayers[jj].m_uiReservationStage >= 2 ) ||
-						( m_arrReservationPlayers[jj].m_uiReservationStage > uiMinReservationLevel ) )
-						arrConfirmedAccounts.AddToTail( m_arrReservationPlayers[jj].m_uiAccountID );
-				}
-				DevMsg( "Match start status: %u/%u\n", uiMinReservationLevel, arrConfirmedAccounts.Count() );
-				serverGameDLL->ReportGCQueuedMatchStart( uiMinReservationLevel, arrConfirmedAccounts.Base(), arrConfirmedAccounts.Count() );
-
-				if ( !uiActualAwaitingClients )
-				{
-					// Extend the reservation a little bit more since the match is now confirmed to be starting
-					m_flReservationExpiryTime = net_time + sv_mmqueue_reservation_extended_timeout.GetFloat();
-					DevMsg( "Reservation time extended +%d sec\n", sv_mmqueue_reservation_extended_timeout.GetInt() );
-				}
+				// Extend the reservation a little bit more since the match is now confirmed to be starting
+				m_flReservationExpiryTime = net_time + sv_mmqueue_reservation_extended_timeout.GetFloat();
+				DevMsg( "Reservation time extended +%d sec\n", sv_mmqueue_reservation_extended_timeout.GetInt() );
 			}
 		}
 	}
@@ -3073,9 +3047,6 @@ void CBaseServer::UpdateMasterServer()
 			Steam3Server().SendUpdatedServerDetails();
 		}
 	}
-	
-	if ( serverGameDLL && Steam3Server().GetGSSteamID().IsValid() )
-		serverGameDLL->UpdateGCInformation();
 }
 
 void CBaseServer::UpdateMasterServerRules()

@@ -16,7 +16,6 @@
 
 #ifdef PROJECT_TF
 	#include "tf_duel_summary.h"
-	#include "econ_contribution.h"
 	#include "tf_player_info.h"
 #endif
 

@@ -3730,37 +3730,6 @@ bool C_BasePlayer::ShouldRegenerateOriginFromCellBits() const
 //-----------------------------------------------------------------------------
 bool C_BasePlayer::GetSteamID( CSteamID *pID )
 {
-#if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-	// try to make this a little more efficient
-
-	player_info_t pi;
-	if ( engine->GetPlayerInfo( entindex(), &pi ) )
-	{
-		* pID = CSteamID( pi.xuid );
-		if ( pID->GetEAccountType() == k_EAccountTypeIndividual )
-		{
-			pID->SetAccountInstance( 1 );
-			return true;
-		}
-
-		if ( pi.friendsID && steamapicontext && steamapicontext->SteamUtils() )
-		{
-#if 1	// new
-			static EUniverse universe = k_EUniverseInvalid;
-
-			if ( universe == k_EUniverseInvalid )
-				universe = steamapicontext->SteamUtils()->GetConnectedUniverse();
-
-			pID->InstancedSet( pi.friendsID, 1, universe, k_EAccountTypeIndividual );
-#else	// old
-			pID->InstancedSet( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
-#endif
-
-			return true;
-		}
-	}
-#endif //!defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-
 	return false;
 }
 

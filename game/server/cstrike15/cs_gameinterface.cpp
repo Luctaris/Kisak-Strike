@@ -17,7 +17,6 @@
 #include "cs_shareddefs.h"
 #include "cs_gamerules.h"
 #include "gametypes.h"
-#include "engine/inetsupport.h"
 #include "dedicated_server_ugc_manager.h"
 #include "cs_player.h"
 #include "server_log_http_dispatcher.h"
@@ -65,98 +64,6 @@ void CServerGameDLL::LevelInit_ParseAllEntities( const char *pMapEntities )
 		extern IResponseSystem *g_pResponseSystem;
 		g_pResponseSystem->PrecacheResponses( false );	
 	}
-}
-
-//
-// Twitch.tv reservation updates
-//
-class ClientJob_EMsgGCCStrike15_v2_GC2ServerReservationUpdate : public GCSDK::CGCClientJob 
-{
-public:
-	ClientJob_EMsgGCCStrike15_v2_GC2ServerReservationUpdate( GCSDK::CGCClient *pGCClient ) 
-		: GCSDK::CGCClientJob( pGCClient )
-	{
-	}
-	virtual bool BYieldingRunJobFromMsg( GCSDK::IMsgNetPacket *pNetPacket )
-	{
-		GCSDK::CProtoBufMsg<CMsgGCCStrike15_v2_GC2ServerReservationUpdate> msg( pNetPacket );
-
-		uint32 numTotalViewers = msg.Body().viewers_external_total();
-		uint32 numSteamLinkedViewers = msg.Body().viewers_external_steam();
-		
-		engine->UpdateHltvExternalViewers( numTotalViewers, numSteamLinkedViewers );
-
-		return true;
-	}
-};
-GC_REG_CLIENT_JOB( ClientJob_EMsgGCCStrike15_v2_GC2ServerReservationUpdate, k_EMsgGCCStrike15_v2_GC2ServerReservationUpdate );
-
-void GCCStrikeWelcomeMessageReceived( CMsgCStrike15Welcome const &msgCStrike )
-{
-}
-
-bool Helper_FillServerReservationStateAndPlayers( CMsgGCCStrike15_v2_MatchmakingServerReservationResponse &msgbody )
-{
-	if ( !engine->IsDedicatedServer() )
-		return false;
-
-	msgbody.set_server_version( g_pNetSupport->GetEngineBuildNumber() );
-	msgbody.set_map( STRING( gpGlobals->mapname ) );
-	static ConVarRef sv_steamdatagramtransport_port( "sv_steamdatagramtransport_port" );
-
-	// Expose information about our community server GOTV port so that clients could connect
-	static ConVarRef tv_advertise_watchable( "tv_advertise_watchable" );
-	static int s_nTvPort = 0;	// make the TV port sticky: if we reported it non-zero once then keep reporting
-	CEngineHltvInfo_t engineHltvInfo;
-	if ( tv_advertise_watchable.GetBool() &&
-		engine->GetEngineHltvInfo( engineHltvInfo ) && engineHltvInfo.m_bBroadcastActive )
-	{
-		s_nTvPort = engineHltvInfo.m_nTvPort;
-	}
-	if ( s_nTvPort )
-	{
-		msgbody.mutable_tv_info()->set_tv_udp_port( s_nTvPort );
-	}
-
-	// Build the list of players who are actively playing on the game server
-	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
-	{
-		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
-		if ( pPlayer )
-		{
-			if ( pPlayer->IsBot() )
-				continue;
-			CSteamID steamIdPlayer;
-			if ( !pPlayer->GetSteamID( &steamIdPlayer ) )
-				continue;
-			if ( !steamIdPlayer.IsValid() )
-				continue;
-			switch ( pPlayer->GetTeamNumber() )
-			{
-			case TEAM_CT:
-			case TEAM_TERRORIST:
-				msgbody.add_reward_player_accounts( steamIdPlayer.GetAccountID() );
-				break;
-			default:
-				msgbody.add_idle_player_accounts( steamIdPlayer.GetAccountID() );
-				break;
-			}
-		}
-	}
-
-	return true;
-}
-
-
-void CServerGameDLL::UpdateGCInformation()
-{
-	/** Removed for partner depot **/
-}
-
-// Marks the queue matchmaking game as starting
-void CServerGameDLL::ReportGCQueuedMatchStart( int32 iReservationStage, uint32 *puiConfirmedAccounts, int numConfirmedAccounts )
-{
-	/** Removed for partner depot **/
 }
 
 //-----------------------------------------------------------------------------
@@ -439,12 +346,6 @@ char const * CServerGameDLL::ClientConnectionValidatePreNetChan( bool bGameServe
 
 // Network channel notification from engine to game server code
 void CServerGameDLL::OnEngineClientNetworkEvent( edict_t *edictClient, uint64 ullSteamID, int nEventType, void *pvParam )
-{
-	/** Removed for partner depot **/
-}
-
-// Game server notifying GC with its sync packet
-void CServerGameDLL::EngineGotvSyncPacket( const CEngineGotvSyncPacket *pPkt )
 {
 	/** Removed for partner depot **/
 }

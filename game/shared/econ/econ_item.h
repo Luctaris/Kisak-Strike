@@ -1,6 +1,6 @@
 //====== Copyright ©, Valve Corporation, All rights reserved. =======
 //
-// Purpose: CEconItem, a shared object for econ items
+// Purpose: CEconItem, the data of one econ item
 //
 //=============================================================================
 
@@ -10,9 +10,6 @@
 #pragma once
 #endif
 
-#include "gcsdk/gcclientsdk.h"
-#include "base_gcmessages.pb.h"
-
 #include "econ_item_constants.h"
 #include "econ_item_interface.h"
 #include "econ_item_schema.h"
@@ -21,15 +18,9 @@
 
 #define ENABLE_TYPED_ATTRIBUTE_PARANOIA		1
 
-namespace GCSDK
-{
-	class CColumnSet;
-};
-
 class CEconItem;
 class CSOEconItem;
 class CEconItemCustomData;
-class CEconSessionItemAudit;
 //-----------------------------------------------------------------------------
 // Stats tracking for the attributes attached to CEconItem instances.
 //-----------------------------------------------------------------------------
@@ -225,11 +216,9 @@ private:
 template < typename TAttribInMemoryType >
 schema_attribute_stat_bucket_t ISchemaAttributeTypeBase<TAttribInMemoryType>::s_InstanceStats;
 
-class CEconItem : public GCSDK::CSharedObject, public IEconItemInterface
+class CEconItem : public IEconItemInterface
 {
 public:
-	typedef GCSDK::CSharedObject BaseClass;
-
 	struct attribute_t
 	{
 		attrib_definition_index_t m_unDefinitionIndex;			// stored as ints here for memory efficiency on the GC
@@ -281,17 +270,6 @@ public:
 		void FreeObjectAndAttrMemory();
 	};
 
-	// Set only the top 16 bits for field ID types! These will be or'd into the index of
-	// the field itself and then pulled apart later.
-	enum
-	{
-		kUpdateFieldIDType_FieldID				= 0x00000000,	// this must stay as 0 for legacy code
-		kUpdateFieldIDType_AttributeID			= 0x00010000,	// this will modify existing attribute in the database
-	};
-
-	const static int k_nTypeID = k_EEconTypeItem;
-	virtual int GetTypeID() const { return k_nTypeID; }
-
 	CEconItem();
 	virtual ~CEconItem();
 
@@ -303,12 +281,6 @@ public:
 
 	// IEconItemInterface interface.
 	const GameItemDefinition_t *GetItemDefinition() const;
-public:
-
-#ifndef GC_DLL
-	virtual void SetSOUpdateFrame( int nNewValue ) const { m_bSOUpdateFrame = nNewValue; }
-	virtual int GetSOUpdateFrame( void ) const           { return m_bSOUpdateFrame; }
-#endif
 
 	virtual void IterateAttributes( class IEconItemAttributeIterator *pIterator ) const;
 
@@ -472,17 +444,6 @@ public:
 	bool BDeserializeFromKV( KeyValues *pKVItem, const CEconItemSchema &pschema, CUtlVector<CUtlString> *pVecErrors = NULL );
 
 
-	virtual bool BParseFromMessage( const CUtlBuffer &buffer ) OVERRIDE;
-	virtual bool BParseFromMessage( const std::string &buffer ) OVERRIDE;
-	virtual bool BUpdateFromNetwork( const CSharedObject & objUpdate ) OVERRIDE;
-
-	virtual bool BAddToMessage( std::string *pBuffer ) const OVERRIDE; // short cut to remove an extra copy
-	virtual bool BAddDestroyToMessage( std::string *pBuffer ) const OVERRIDE;
-
-	virtual bool BIsKeyLess( const CSharedObject & soRHS ) const ;
-	virtual void Copy( const CSharedObject & soRHS );
-	virtual void Dump() const;
-
 	void SerializeToProtoBufItem( CSOEconItem &msgItem ) const;
 	void DeserializeFromProtoBufItem( const CSOEconItem &msgItem );
 
@@ -490,11 +451,6 @@ public:
 	int GetEquippedInstanceArray( EquippedInstanceArray_t &equips ) const;
 
 protected:
-	// CSharedObject
-	// adapted from CSchemaSharedObject
-	void GetDirtyColumnSet( const CUtlVector< int > &fields, GCSDK::CColumnSet &cs ) const;
-	void OnTransferredOwnership();
-
 	// Internal attribute interface.
 	friend class CWebAPIStringExporterAttributeIterator;
 
@@ -506,10 +462,7 @@ protected:
 
 public:
 	//
-	// GC object data breakdown (32-bit build)
-	//
-	// already starting with TWO VTBLS due to multiple inheritance :(
-	// 8 bytes spent on VTBLS
+	// Object data breakdown
 	//
 
 	// data that is most commonly changed
@@ -533,7 +486,6 @@ public:
 	uint16 m_dirtybitInUse:1;				// In Use											#16
 protected:
 	mutable int16 m_iItemSet;				// packs it tightly with defindex field
-	mutable int  m_bSOUpdateFrame;
 public:
 	uint8 m_unFlags;						// Flags
 	// + 6 bytes = 42 bytes total (in 32-bit build)
@@ -566,18 +518,6 @@ template < typename TAttribInMemoryType >
 }
 
 bool ItemsMatch( CEconItemView *pCurItem, CEconItemView *pNewItem );
-
-class CEconDefaultEquippedDefinitionInstanceClient : public GCSDK::CProtoBufSharedObject< CSOEconDefaultEquippedDefinitionInstanceClient, k_EEconTypeDefaultEquippedDefinitionInstanceClient >
-{
-public:
-	const static int k_nTypeID = k_EEconTypeDefaultEquippedDefinitionInstanceClient;
-	virtual int GetTypeID() const { return k_nTypeID; }
-};
-
-void YieldingAddAuditRecord( GCSDK::CSQLAccess *sqlAccess, const CEconItem *pItem, uint32 unOwnerID, EItemAction eAction, uint32 unData, CEconSessionItemAudit* pItemAudit = NULL );
-void YieldingAddAuditRecord( GCSDK::CSQLAccess *sqlAccess, uint64 ulItemID, uint32 unOwnerID, EItemAction eAction, uint32 unData, CEconSessionItemAudit* pItemAudit = NULL );
-void YieldingAddAttributeChangeAuditRecord( GCSDK::CSQLAccess *sqlAccess, uint64 ulItemID, uint32 unOwnerID, uint16 unAttributeDefIndex, uint32 uiOriginalValue, EItemAction eAction, uint32 unData );
-bool YieldingAddItemToDatabase( CEconItem *pItem, const CSteamID & steamID, EItemAction eAction, uint32 unData, CEconSessionItemAudit* pItemAudit = NULL );
 
 template < typename TAttribInMemoryType >
 void ISchemaAttributeTypeBase<TAttribInMemoryType>::LoadEconAttributeValue( CEconItem *pTargetItem, const CEconItemAttributeDefinition *pAttrDef, const union attribute_data_union_t& value ) const

@@ -39,7 +39,6 @@
 #include "cs_player_rank_shared.h"
 #include "gametypes.h"
 #include "econ_item_inventory.h"
-#include "econ_gcmessages.h"
 
 #include "cstrike15_gcmessages.pb.h"
 #include "cstrike15_gcconstants.h"
@@ -285,11 +284,6 @@ void CCreateMainMenuScreenScaleform::Show( void )
 		m_bVisible = true;
 
 		static bool bFirstShow = true;
-// 		if ( bFirstShow && ( GCClientSystem()->GetGCClient()->GetConnectionStatus() != GCConnectionStatus_HAVE_SESSION || !g_GC2ClientHello.has_account_id() ) )
-// 		{
-// 			 m_uiClientHelloRequestedTimestampMS = Plat_MSTime();
-// 		}
-
 		bFirstShow = false;
 
 // 		if ( CStorePanel::IsPricesheetLoaded() )

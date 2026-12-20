@@ -9,7 +9,6 @@
 #include "cs_player.h"
 #include "cs_simple_hostage.h"
 #include "cs_player_resource.h"
-#include "econ_game_account_client.h"
 #include "weapon_c4.h"
 #include <coordsize.h>
 #include "cs_bot_manager.h"
@@ -131,20 +130,10 @@ void CCSPlayerResource::UpdatePlayerData( void )
 
 			// UpdateAssassinationTargets();
 
-			if ( CEconPersonaDataPublic const *pPublic = pPlayer->GetPersonaDataPublic() )
-			{
-				m_nPersonaDataPublicLevel.Set( i, pPublic->Obj().player_level() );
-				m_nPersonaDataPublicCommendsLeader.Set( i, pPublic->Obj().commendation().cmd_leader() );
-				m_nPersonaDataPublicCommendsTeacher.Set( i, pPublic->Obj().commendation().cmd_teaching() );
-				m_nPersonaDataPublicCommendsFriendly.Set( i, pPublic->Obj().commendation().cmd_friendly() );
-			}
-			else
-			{
-				m_nPersonaDataPublicLevel.Set( i, -1 );
-				m_nPersonaDataPublicCommendsLeader.Set( i, -1 );
-				m_nPersonaDataPublicCommendsTeacher.Set( i, -1 );
-				m_nPersonaDataPublicCommendsFriendly.Set( i, -1 );
-			}
+			m_nPersonaDataPublicLevel.Set( i, -1 );
+			m_nPersonaDataPublicCommendsLeader.Set( i, -1 );
+			m_nPersonaDataPublicCommendsTeacher.Set( i, -1 );
+			m_nPersonaDataPublicCommendsFriendly.Set( i, -1 );
 
 			if ( pPlayer->IsBot() )
 			{

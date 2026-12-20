@@ -125,16 +125,7 @@
 	#include "ps3/ps3_platform.h"
 
 	// symbol redefinition was the source of many PS3 compile warnings
-#if !defined( NO_STEAM_GAMECOORDINATOR )
-	#define NO_STEAM_GAMECOORDINATOR
-#endif
-
 #else
-
-// No game coordinator for Partner depot
-#if !defined( NO_STEAM_GAMECOORDINATOR )
-	#define NO_STEAM_GAMECOORDINATOR
-#endif
 
 	#include <malloc.h>
 	#include <memory.h>

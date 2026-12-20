@@ -141,11 +141,6 @@ public:
 	// Builds extended server info for new connecting client
 	virtual KeyValues*		GetExtendedServerInfoForNewClient();
 
-	virtual void UpdateGCInformation();
-	
-	// Marks the queue matchmaking game as starting
-	virtual void ReportGCQueuedMatchStart( int32 iReservationStage, uint32 *puiConfirmedAccounts, int numConfirmedAccounts );
-
 	// Given a path to a map (relative to the game dir) returns a publish file id if its a UGC file known by the server, or 0 otherwise.
 	virtual PublishedFileId_t GetUGCMapFileID( const char* szMapPath );
 
@@ -194,8 +189,6 @@ public:
 	// Network channel notification from engine to game server code
 	virtual void OnEngineClientNetworkEvent( edict_t *edictClient, uint64 ullSteamID, int nEventType, void *pvParam ) OVERRIDE;
 	
-	virtual void EngineGotvSyncPacket( const CEngineGotvSyncPacket *pPkt ) OVERRIDE;
-
 	// GOTV client attempt redirect over SDR
 	virtual bool OnEngineClientProxiedRedirect( uint64 ullClient, const char *adrProxiedRedirect, const char *adrRegular ) OVERRIDE;
 

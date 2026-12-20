@@ -31,25 +31,6 @@ class CLocalizationProvider;
 #define TESTITEM_DEFINITIONS_COUNT			16
 
 //-----------------------------------------------------------------------------
-// Type IDs for economy classes. These are part of the client-GC protocol and
-// should not change if it can be helped
-// NOTE: if possible fill up the gaps in this enum so that cache objects could
-// consume less memory!
-//-----------------------------------------------------------------------------
-enum EEconTypeID
-{
-	k_EEconTypeItem							=1,
-	k_EEconTypePersonaDataPublic			=2,
-	k_EEconTypeGameAccountClient			=7,
-	k_EEconTypeGameAccount					=8,
-	k_EEconTypeEquipInstance				=31,
-	k_EEconTypeDefaultEquippedDefinitionInstance		=42,
-	k_EEconTypeDefaultEquippedDefinitionInstanceClient	=43,
-	k_EEconTypeCoupon						=45,
-	k_EEconTypeQuest						=46,
-};
-
-//-----------------------------------------------------------------------------
 // Actions for the ItemAudit table
 //-----------------------------------------------------------------------------
 // WARNING!!! Values stored in DB. Do not renumber!

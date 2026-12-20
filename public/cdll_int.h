@@ -76,7 +76,6 @@ class IConVar;
 class CJob;
 class CSVCMsg_HltvReplay;
 class INetMessage;
-class CEngineGotvSyncPacket;
 
 struct CDemoPlaybackParameters_t
 {
@@ -851,7 +850,7 @@ public:
 	// Access demo playback parameters
 	virtual CDemoPlaybackParameters_t const * GetDemoPlaybackParameters() = 0;
 
-	// Client version from the steam.inf, this will be compared to the GC version
+	// Client version from the steam.inf
 	virtual int GetClientVersion() const = 0; // engines build
 
 	virtual bool IsDemoSkipping() = 0;
@@ -865,8 +864,6 @@ public:
 	virtual void ForceVoiceRecordOn() const = 0; 
 
 	virtual int GetConnectionDataProtocol() const = 0;
-
-	virtual bool EngineGotvSyncPacket( const CEngineGotvSyncPacket *pPkt ) = 0;
 
 	virtual const char* AliasToCommandString( const char* szAliasName ) = 0;
 };
@@ -1171,7 +1168,6 @@ public:
 	virtual void OnCommandDuringPlayback( char const *cmd ) = 0;
 
 	virtual void RetireAllPlayerDecals( bool bRenderContextValid ) = 0;
-	virtual void EngineGotvSyncPacket( const CEngineGotvSyncPacket *pPkt ) = 0; // Engine asking GC for a sync packet
 	virtual int GetInEyeEntity() const = 0;
 	virtual void OnTickPre( int tickcount ) = 0;
 };

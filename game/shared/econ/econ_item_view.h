@@ -15,6 +15,7 @@
 #include "localization_provider.h"
 #include "econ_item_interface.h"
 #include "econ_item.h"
+#include "tier1/smartptr.h"
 #include "tier1/utlhashtable.h"
 
 #if defined(CLIENT_DLL)
@@ -406,7 +407,6 @@ public:
 
 	bool                          m_bKillEaterTypesCached;
 	CUtlSortVector<uint32>        m_vCachedKillEaterTypes;
-	int                           m_nKillEaterValuesCacheFrame;
 	CUtlHashtable<uint32, int32>  m_vCachedKillEaterValues;
 
 private:
@@ -607,7 +607,7 @@ private:
 	CNetworkString( m_szCustomName, MAX_ITEM_CUSTOM_NAME_DATABASE_SIZE );
 
 	char m_szCustomNameOverride[ MAX_ITEM_CUSTOM_NAME_DATABASE_SIZE ];
-	GCSDK::CAutoPtr< char > m_autoptrInventoryImageGeneratedPath;
+	CArrayAutoPtr< char > m_autoptrInventoryImageGeneratedPath;
 };
 
 #endif // ECON_ITEM_CONSTANTS_H

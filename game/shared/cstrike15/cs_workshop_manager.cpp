@@ -5,6 +5,7 @@
 #include "cs_workshop_manager.h"
 
 #include "tier2/fileutils.h"
+#include "tier1/fmtstr.h"
 
 #if !defined ( _GAMECONSOLE ) && !defined ( NO_STEAM )
 #define COMMUNITY_MAP_PATH				"maps/workshop"	// Path to Workshop maps downloaded from Steam

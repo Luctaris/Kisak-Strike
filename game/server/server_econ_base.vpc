@@ -4,14 +4,13 @@
 //	Project Script
 //-----------------------------------------------------------------------------
 
-$Include "$SRCDIR\gcsdk\gcsdk_game_include.vpc"
 $Include "$SRCDIR\game\shared\base_gcmessages_include.vpc"
 
 $Configuration
 {
 	$Compiler
 	{
-		$AdditionalIncludeDirectories	"$BASE;$SRCDIR\gcsdk\steamextra;$SRCDIR\game\shared\econ"
+		$AdditionalIncludeDirectories	"$BASE;$SRCDIR\game\shared\econ"
 	}
 
 	$Linker
@@ -39,7 +38,6 @@ $Project
 			$File	"$SRCDIR/game/shared/econ/econ_entity.h"
 			$File	"$SRCDIR/game/shared/econ/econ_entity_creation.cpp"
 			$File	"$SRCDIR/game/shared/econ/econ_entity_creation.h"
-			$File	"$SRCDIR/game/shared/econ/econ_gcmessages.h"
 			$File	"$SRCDIR/game/shared/econ/econ_item_inventory.cpp"
 			$File	"$SRCDIR/game/shared/econ/econ_item_inventory.h"
 			$File	"$SRCDIR/game/shared/econ/econ_item.cpp"
@@ -56,5 +54,7 @@ $Project
 
 			$File	"$SRCDIR/game/shared/econ/game_item_schema.h"
 		}
+
+		$File	"$SRCDIR/common/steamid.cpp"
 	}
 }

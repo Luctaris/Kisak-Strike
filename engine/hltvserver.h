@@ -228,8 +228,6 @@ public:
 	//it is time to be replayed to clients (helps to save a huge amount of memory for long delays)
 	void	AddNewDeltaFrame( CClientFrame *pClientFrame );
 
-	void UpdateHltvExternalViewers( uint32 numTotalViewers, uint32 numLinkedViewers );
-
 	void DumpMem();
 
 	uint GetInstanceIndex()const { return m_nInstanceIndex; }

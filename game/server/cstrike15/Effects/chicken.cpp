@@ -9,6 +9,7 @@
 #include "engine/IEngineSound.h"
 #include "cs_simple_hostage.h"
 #include "cs_player_resource.h"
+#include "tier1/fmtstr.h"
 
 // NOTE: This has to be the last file included!
 #include "tier0/memdbgon.h"

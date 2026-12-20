@@ -10,7 +10,6 @@
 #include "econ_item_description.h"
 #include "econ_item_inventory.h"
 
-#include "econ_gcmessages.h"
 
 // For localization
 #include "tier3/tier3.h"
@@ -35,7 +34,6 @@
 
 #if defined(TF_CLIENT_DLL)
 #include "tf_duel_summary.h"
-#include "econ_contribution.h"
 #include "tf_player_info.h"
 #include "tf_gcmessages.h"
 #include "c_tf_freeaccount.h"
@@ -68,7 +66,7 @@
 
 #define ECON_ITEM_ICON_CACHE_VERSION 0x10
 
-// Dynamic attributes in the the Econ_Item SOCache need to be networked for demo recording!
+// Dynamic attributes in the CEconItem need to be networked for demo recording!
 #define ECON_NETWORK_DYNAMIC_ATTRIBUTES_FOR_DEMOS
 
 
@@ -327,7 +325,6 @@ CEconItemView::CEconItemView( void )
 	m_szCustomNameOverride[ 0 ] = '\0';
 
 	m_bKillEaterTypesCached = false;
-	m_nKillEaterValuesCacheFrame = -2;
 }
 
 //-----------------------------------------------------------------------------
@@ -996,8 +993,7 @@ CEconItem *CEconItemView::GetSOCData( void ) const
 #ifdef CLIENT_DLL
 	// We need to find the inventory that contains this item. If we're not connected 
 	// to a server, and the owner is the same as the local player, use the local inventory.
-	// We need to do this for trading, since we are subscribed to the other person's cache.
-	if ( !engine->IsInGame() && GetSteamIDFromSOID( InventoryManager()->GetLocalInventory()->GetOwner() ).GetAccountID() == m_iAccountID )
+	if ( !engine->IsInGame() && InventoryManager()->GetLocalInventory()->GetOwner().GetAccountID() == m_iAccountID )
 		return InventoryManager()->GetLocalInventory()->GetSOCDataForItem( GetItemID() );
 #endif // CLIENT_DLL
 
@@ -1137,20 +1133,20 @@ const char *CEconItemView::GetInventoryImage( void ) const
 			if ( pAttr_SprayTintID && FindAttribute( pAttr_SprayTintID, &unSprayTintID ) && unSprayTintID )
 			{
 				unSprayTintID = CombinedTintIDGetHSVID( unSprayTintID );
-				if ( ! ( char * ) m_autoptrInventoryImageGeneratedPath )
-					m_autoptrInventoryImageGeneratedPath.reset( new char[ MAX_PATH ] );
+				if ( !m_autoptrInventoryImageGeneratedPath.IsValid() )
+					m_autoptrInventoryImageGeneratedPath.Attach( new char[ MAX_PATH ] );
 
 				int nImagePathLen = V_strlen( szResult );
 				Assert( nImagePathLen + 4 < MAX_PATH );
 				if ( ( nImagePathLen > 6 ) && !V_stricmp( szResult + nImagePathLen - 6, "_large" ) )
 				{
-					V_snprintf( m_autoptrInventoryImageGeneratedPath, MAX_PATH, "%.*s_%u_large", nImagePathLen - 6, szResult, unSprayTintID );
+					V_snprintf( m_autoptrInventoryImageGeneratedPath.Get(), MAX_PATH, "%.*s_%u_large", nImagePathLen - 6, szResult, unSprayTintID );
 				}
 				else
 				{
-					V_snprintf( m_autoptrInventoryImageGeneratedPath, MAX_PATH, "%s_%u", szResult, unSprayTintID );
+					V_snprintf( m_autoptrInventoryImageGeneratedPath.Get(), MAX_PATH, "%s_%u", szResult, unSprayTintID );
 				}
-				szResult = m_autoptrInventoryImageGeneratedPath;
+				szResult = m_autoptrInventoryImageGeneratedPath.Get();
 			}
 #endif
 
@@ -1741,9 +1737,9 @@ BUG - BUG - BUG - BUG - BUG - BUG
 
 
 	CEconItem *pSOItem = GetSOCData();
-	if ( pSOItem && m_nKillEaterValuesCacheFrame >= pSOItem->GetSOUpdateFrame() ) // The SO cache has not been recently updated
+	if ( pSOItem )
 	{
-	   // ..so we return our cached values
+	   // Return our cached values
 	   CUtlHashtable<uint32, int32>::handle_t hh =  m_vCachedKillEaterValues.Find( uKillEaterType );
 	   if ( m_vCachedKillEaterValues.IsValidHandle( hh ) )
 		  return m_vCachedKillEaterValues.Element( hh );
@@ -1753,7 +1749,7 @@ BUG - BUG - BUG - BUG - BUG - BUG
 	pSOItem = 0;
 #endif
 
-	// Only use fallback if there's no SO cache!
+	// Only use fallback if there's no item data!
 	int32 nKillEater = -1;
 	
 	// TODO: This function does not update the killeater count after each kill; rather it only updates when the weapon
@@ -1775,7 +1771,7 @@ BUG - BUG - BUG - BUG - BUG - BUG
 	   const CEconItemAttributeDefinition *pKillEaterAltAttrDef = GetKillEaterAttrPair_Score( i );
 	   if ( pKillEaterAltAttrDef )
 	   {
-		  // To get live attribute changes we need to get them from the SOCache because the instance of EconItemView won't have them until we spawn a new copy.
+		  // To get live attribute changes we need to get them from the CEconItem because the instance of EconItemView won't have them until we spawn a new copy.
 		  attrib_value_t unKillEaterAltScore = 0;
 		  if ( pSOItem )
 		  {
@@ -1802,8 +1798,6 @@ BUG - BUG - BUG - BUG - BUG - BUG
 		m_vCachedKillEaterValues.Remove( uKillEaterType );
 		m_vCachedKillEaterValues.Insert( uKillEaterType, nKillEater );
 	}
-	
-    m_nKillEaterValuesCacheFrame = gpGlobals->framecount;
 	
 	return nKillEater;
 }

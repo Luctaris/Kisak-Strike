@@ -82,10 +82,6 @@ public:
 
 	int				GetBotDifficulty( int index );
 
-#if defined ENABLE_CLIENT_INVENTORIES_FOR_OTHER_PLAYERS
-	CCSPlayerInventory * GetInventory( int index );
-#endif
-
 protected:
 
 	virtual void	UpdatePlayerName( int slot ) OVERRIDE;
@@ -137,10 +133,6 @@ protected:
 	int m_nPersonaDataPublicCommendsLeader[ MAX_PLAYERS + 1 ];
 	int m_nPersonaDataPublicCommendsTeacher[ MAX_PLAYERS + 1 ];
 	int m_nPersonaDataPublicCommendsFriendly[ MAX_PLAYERS + 1 ];
-
-#if defined ENABLE_CLIENT_INVENTORIES_FOR_OTHER_PLAYERS
-	CCSPlayerInventory m_Inventory[ MAX_PLAYERS + 1 ];
-#endif
 };
 
 C_CS_PlayerResource *GetCSResources( void );

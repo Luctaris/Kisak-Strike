@@ -437,21 +437,6 @@ $Project "game_shader_generic_sample"
 	"sdkshaders/game_shader_generic_sample.vpc" [$WINDOWS]
 }
 
-$Project "gc"
-{
-	"game\gc\gc_cstrike15.vpc"		[($WINDOWS||$POSIX) && $CSGO]
-}
-
-$Project "gcsdk"
-{
-	"gcsdk\gcsdk_game.vpc"		[$WINDOWS||$POSIX]
-}
-
-$Project "gcsdk_gc"
-{
-	"gcsdk\gcsdk_gc.vpc"		[$WINDOWS||$POSIX]
-}
-
 $Project "genrandomvectors"
 {
 	"utils/genrandomvectors/genrandomvectors.vpc" [$WINDOWS]

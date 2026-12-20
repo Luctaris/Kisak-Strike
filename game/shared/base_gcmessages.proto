@@ -35,8 +35,6 @@ option cc_generic_services = false;
 // time.
 //
 
-import "steammessages.proto";
-
 // Messages
 enum EGCBaseMsg
 {
@@ -112,7 +110,7 @@ message CMsgGCStorePurchaseInitResponse
 //
 message CSOPartyInvite
 {
-	optional	uint64	group_id = 1 [ (key_field) = true ];
+	optional	uint64	group_id = 1;
 	optional	fixed64	sender_id = 2;
 	optional	string	sender_name = 3;
 };
@@ -121,7 +119,7 @@ message CSOPartyInvite
 //
 message CSOLobbyInvite
 {
-	optional	uint64	group_id = 1 [ (key_field) = true ];
+	optional	uint64	group_id = 1;
 	optional	fixed64	sender_id = 2;
 	optional	string	sender_name = 3;
 	// TODO: Game mode, etc.
@@ -574,18 +572,14 @@ message CMsgSetItemPositions
 };
 
 // 
-// OBSOLETE: CSOEconItemPresetInstance - The preset, class and slot ID's are all marked key fields, so that those
-// fields will always be networked down to clients, even if only the item ID is modified.  This is so that
-// when CSharedObjectTypeCache::BUpdateFromMsg() calls its FindSharedObject(), it will have the necessary
-// key data for CEconItemPresetInstance::BIsKeyLess() to be able to function.  Without these, FindSharedObject()
-// fails and no object is updated.
+// OBSOLETE: CSOEconItemPresetInstance
 //
 // message CSOEconItemPresetInstance
 // {
 // //	optional uint32		account_id = 1;		// NOTE: Never use id '1' again - but we don't need to transmit the account id here
-// 	optional uint32		class_id = 2		[ (key_field) = true ];
-// 	optional uint32		preset_id = 3		[ (key_field) = true ];
-// 	optional uint32		slot_id = 4			[ (key_field) = true ];
+// 	optional uint32		class_id = 2;
+// 	optional uint32		preset_id = 3;
+// 	optional uint32		slot_id = 4;
 // 	optional uint64		item_id = 5;
 // };
 
@@ -611,8 +605,8 @@ message CMsgSetItemPositions
 //
 // message CSOSelectedItemPreset
 // {
-// 	optional	uint32	account_id = 1		[ (key_field) = true ];
-// 	optional	uint32	class_id = 2		[ (key_field) = true ];
+// 	optional	uint32	account_id = 1;
+// 	optional	uint32	class_id = 2;
 // 	optional	uint32	preset_id = 3;
 // };
 
@@ -679,7 +673,7 @@ message CMsgGCShowItemsPickedUp
 //
 message CMsgGCIncrementKillCountResponse			// was CMsgTFIncrementKillCountResponse
 {
-	optional uint32		killer_account_id = 1 [ (key_field) = true ];	// name of the user who got the kill
+	optional uint32		killer_account_id = 1;	// name of the user who got the kill
 	optional uint32		num_kills = 2;									// number of kills (or: ubers released; or gifts given out; etc.)
 	optional uint32		item_def = 3;									// id of the item in question
 	optional uint32		level_type = 4;									// what sort of rank is this? (ie., kills, gifts, etc.) used for looking up strings
@@ -697,8 +691,8 @@ message CSOEconItemDropRateBonus
 
 message CSOEconItemLeagueViewPass
 {
-	optional uint32	account_id = 1 [ (key_field) = true ];
-	optional uint32	league_id = 2  [ (key_field) = true ];
+	optional uint32	account_id = 1;
+	optional uint32	league_id = 2;
 	optional uint32	admin = 3;
 	optional uint32	itemindex = 4;
 };
@@ -807,10 +801,10 @@ message CMsgGCToGCBannedWordListUpdated
 
 message CSOEconDefaultEquippedDefinitionInstanceClient
 {	
-	optional uint32	account_id = 1 [ (key_field) = true ];
+	optional uint32	account_id = 1;
 	optional uint32	item_definition = 2;
-	optional uint32 class_id = 3 [ (key_field) = true ];
-	optional uint32 slot_id = 4 [ (key_field) = true ];
+	optional uint32 class_id = 3;
+	optional uint32 slot_id = 4;
 };
 
 // k_EMsgGCToGCDirtySDOCache

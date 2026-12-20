@@ -73,6 +73,7 @@
 #include "physpropclientside.h"
 #include "panelmetaclassmgr.h"
 #include "c_vguiscreen.h"
+#include "tier1/fmtstr.h"
 #include "imessagechars.h"
 #include "game/client/IGameClientExports.h"
 #include "client_factorylist.h"
@@ -1044,8 +1045,6 @@ public:
 	virtual void OnCommandDuringPlayback( char const *cmd );
 
 	virtual void RetireAllPlayerDecals( bool bRenderContextValid );
-
-	virtual void EngineGotvSyncPacket( const CEngineGotvSyncPacket *pPkt ) OVERRIDE;
 
 	virtual void OnTickPre( int tickcount ) OVERRIDE;
 
@@ -2532,13 +2531,6 @@ CEG_NOINLINE void CHLClient::LevelInitPreEntity( char const* pMapName )
 	CEG_PROTECT_MEMBER_FUNCTION( CHLClient_LevelInitPreEntity );
 
 	IGameSystem::LevelInitPreEntityAllSystems(pMapName);
-
-    GameItemSchema_t *pItemSchema = ItemSystem()->GetItemSchema();
-    if ( pItemSchema )
-    {
-        //pItemSchema->BInit( "scripts/items/items_game.txt", "MOD" );
-        pItemSchema->BInitFromDelayedBuffer();
-    }
 
 	ResetWindspeed();
 
@@ -4860,11 +4852,6 @@ void CHLClient::RetireAllPlayerDecals( bool bRenderContextValid )
 	}
 }
 
-void CHLClient::EngineGotvSyncPacket( const CEngineGotvSyncPacket *pPkt )
-{
-	/* Removed for partner depot */
-}
-
 void CHLClient::OnTickPre( int tickcount )
 {
 #if defined( CSTRIKE15 ) && !defined( CSTRIKE_REL_BUILD )
@@ -4873,23 +4860,6 @@ void CHLClient::OnTickPre( int tickcount )
 	g_pFatDemoRecorder->OnTickPre( tickcount );
 #endif
 }
-
-class ClientJob_EMsgGCCStrike15_GotvSyncPacket : public GCSDK::CGCClientJob
-{
-public:
-	explicit ClientJob_EMsgGCCStrike15_GotvSyncPacket( GCSDK::CGCClient *pGCClient ) : GCSDK::CGCClientJob( pGCClient )
-	{
-	}
-
-	virtual bool BYieldingRunJobFromMsg( GCSDK::IMsgNetPacket *pNetPacket )
-	{
-		GCSDK::CProtoBufMsg<CMsgGCCStrike15_GotvSyncPacket> msg( pNetPacket );
-		return engine->EngineGotvSyncPacket( &msg.Body().data() );
-	}
-};
-GC_REG_CLIENT_JOB( ClientJob_EMsgGCCStrike15_GotvSyncPacket, k_EMsgGCCStrike15_v2_GotvSyncPacket );
-
-
 
 //-----------------------------------------------------------------------------
 // Purpose: Spew application info (primarily for log file data mining)

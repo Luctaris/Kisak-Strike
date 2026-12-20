@@ -104,11 +104,6 @@ void CBroadcastPlayer::StartStreaming( const char *url, const char *options )
 }
 
 
-bool CBroadcastPlayer::OnEngineGotvSyncPacket( const CEngineGotvSyncPacket *pPkt )
-{
-	return m_DemoStream.OnEngineGotvSyncPacket( pPkt );
-}
-
 bool CBroadcastPlayer::StartStreamingInternal()
 {
 	SCR_BeginLoadingPlaque();
@@ -413,7 +408,6 @@ netpacket_t *CBroadcastPlayer::ReadPacket( void )
 	byte		cmd = dem_signon;
 	uint8* curpos = NULL;
 
-	m_DemoStream.Update();
 	if ( m_DemoStream.IsIdle() )
 	{
 		m_bPlayingBack = false;

@@ -1393,17 +1393,9 @@ void CServerGameDLL::GameServerSteamAPIActivated( bool bActive )
 #if !defined( NO_STEAM )
 		steamgameserverapicontext->Init();
 #endif
-
-#if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-		GCClientSystem()->Activate();
-#endif //!defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
 	}
 	else
 	{
-#if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-		GCClientSystem()->Shutdown();
-#endif //!defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-
 #if !defined( NO_STEAM )
 		steamgameserverapicontext->Clear();
 #endif

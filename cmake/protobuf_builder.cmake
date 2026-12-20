@@ -30,7 +30,7 @@ macro( TargetBuildAndAddProto TARGET_NAME PROTO_FILE PROTO_OUTPUT_FOLDER )
             OUTPUT "${PROTO_OUTPUT_FOLDER}/${PROTO_FILENAME}.pb.cc"
                    "${PROTO_OUTPUT_FOLDER}/${PROTO_FILENAME}.pb.h"
             COMMAND ${PROTO_COMPILER}
-            ARGS --cpp_out=. --proto_path=${SRCDIR}/game/shared/cstrike15 --proto_path=${SRCDIR}/thirdparty/protobuf-2.5.0/src --proto_path=${SRCDIR}/gcsdk --proto_path=${SRCDIR}/game/shared --proto_path=${SRCDIR}/common ${PROTO_FILE}
+            ARGS --cpp_out=. --proto_path=${SRCDIR}/game/shared/cstrike15 --proto_path=${SRCDIR}/thirdparty/protobuf-2.5.0/src --proto_path=${SRCDIR}/game/shared --proto_path=${SRCDIR}/common ${PROTO_FILE}
             DEPENDS ${PROTO_FILE} ${PROTO_COMPILER}
             WORKING_DIRECTORY ${PROTO_OUTPUT_FOLDER}
             COMMENT "Running homemade protoc compiler on ${PROTO_FILE} - output (${PROTO_OUTPUT_FOLDER}/${PROTO_FILENAME}.pb.cc)"
@@ -53,7 +53,7 @@ endmacro()
 #    else()
 #        message("Building proto file ${PROTO_FILE} to: ${PROTO_OUTPUT_FOLDER}")
 #        #invoke the protoc compiler. The proto_path order is important! see https://github.com/protocolbuffers/protobuf/issues/3183
-#        execute_process(COMMAND ${PROTO_COMPILER} --cpp_out=. --proto_path=${SRCDIR}/game/shared/cstrike15 --proto_path=${SRCDIR}/thirdparty/protobuf-2.5.0/src --proto_path=${SRCDIR}/gcsdk --proto_path=${SRCDIR}/game/shared --proto_path=${SRCDIR}/common ${PROTO_FILE}
+#        execute_process(COMMAND ${PROTO_COMPILER} --cpp_out=. --proto_path=${SRCDIR}/game/shared/cstrike15 --proto_path=${SRCDIR}/thirdparty/protobuf-2.5.0/src --proto_path=${SRCDIR}/game/shared --proto_path=${SRCDIR}/common ${PROTO_FILE}
 #                WORKING_DIRECTORY ${PROTO_OUTPUT_FOLDER}
 #                RESULT_VARIABLE PROTOBUF_RESULT
 #                OUTPUT_VARIABLE PROTOBUF_OUTPUT_VARIABLE)
@@ -71,7 +71,7 @@ endmacro()
 #macro( BuildAndAddProtoToTarget arg_TARGET_NAME arg_PROTO_FILES arg_PROTOS_OUT_DIR )
 #    protobuf_generate(
 #            LANGUAGE cpp
-#            IMPORT_DIRS "${SRCDIR}/thirdparty/protobuf-2.5.0/src;${SRCDIR}/gcsdk;${SRCDIR}/game/shared;${SRCDIR}/game/shared/cstrike15;${SRCDIR}/common"
+#            IMPORT_DIRS "${SRCDIR}/thirdparty/protobuf-2.5.0/src;${SRCDIR}/game/shared;${SRCDIR}/game/shared/cstrike15;${SRCDIR}/common"
 #            OUT_VAR PROTO_GENERATE_RESULT
 #            PROTOS ${arg_PROTO_FILES}
 #            PROTOC_OUT_DIR ${arg_PROTOS_OUT_DIR}

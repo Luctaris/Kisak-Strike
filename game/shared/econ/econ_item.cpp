@@ -1,6 +1,6 @@
 //====== Copyright ©, Valve Corporation, All rights reserved. =======
 //
-// Purpose: CEconItem, a shared object for econ items
+// Purpose: CEconItem, the data of one econ item
 //
 //=============================================================================
 
@@ -8,6 +8,8 @@
 #include "econ_item.h"
 #include "econ_item_schema.h"
 #include "smartptr.h"
+#include "base_gcmessages.pb.h"
+#include "tier1/fmtstr.h"
 
 #ifdef CSTRIKE15
 	#include "cstrike15_gcmessages.pb.h"
@@ -15,8 +17,6 @@
 
 #define ECON_ITEM_SET_NOT_YET_SCANNED 0xFFu
 #define ECON_ITEM_SET_INVALID 0xFEu
-
-using namespace GCSDK;
 
 #ifdef CLIENT_DLL
 #include "bannedwords.h"
@@ -193,15 +193,11 @@ void CEconItem::CustomDataOptimizedObject_t::FreeObjectAndAttrMemory()
 // Purpose: 
 // --------------------------------------------------------------------------
 CEconItem::CEconItem()
-	: BaseClass( ),
-	m_pCustomDataOptimizedObject( NULL )
+	: m_pCustomDataOptimizedObject( NULL )
 {
 	m_ulID = 0;
 	m_ulOriginalID = 0;
 	m_iItemSet = ECON_ITEM_SET_NOT_YET_SCANNED;
-#ifndef GC_DLL
-	m_bSOUpdateFrame = -1;
-#endif
 	
 	m_unAccountID = 0;
 	m_unInventory = 0;
@@ -959,119 +955,6 @@ void CEconItem::RemoveDynamicAttribute( const CEconItemAttributeDefinition *pAtt
 
 	pAttrType->UnloadEconAttributeValue( &pAttrib->m_value );
 }
-
-// --------------------------------------------------------------------------
-// Purpose: This item has been traded. Give it an opportunity to update any internal
-//			properties in response.
-// --------------------------------------------------------------------------
-void CEconItem::OnTransferredOwnership()
-{
-	/** Removed for partner depot **/
-}
-
-// --------------------------------------------------------------------------
-// Purpose: Parses the bits required to create a econ item from the message. 
-//			Overloaded to include support for attributes.
-// --------------------------------------------------------------------------
-bool CEconItem::BParseFromMessage( const CUtlBuffer & buffer ) 
-{
-	CSOEconItem msgItem;
-	if( !msgItem.ParseFromArray( buffer.Base(), buffer.TellMaxPut() ) )
-		return false;
-
-	DeserializeFromProtoBufItem( msgItem );
-	return true;
-}
-
-// --------------------------------------------------------------------------
-// Purpose: Parses the bits required to create a econ item from the message. 
-//			Overloaded to include support for attributes.
-// --------------------------------------------------------------------------
-bool CEconItem::BParseFromMessage( const std::string &buffer ) 
-{
-	CSOEconItem msgItem;
-	if( !msgItem.ParseFromString( buffer ) )
-		return false;
-
-	DeserializeFromProtoBufItem( msgItem );
-	return true;
-}
-
-
-//----------------------------------------------------------------------------
-// Purpose: Overrides all the fields in msgLocal that are present in the 
-//			network message
-//----------------------------------------------------------------------------
-bool CEconItem::BUpdateFromNetwork( const CSharedObject & objUpdate )
-{
-	const CEconItem & econObjUpdate = (const CEconItem &)objUpdate;
-
-	*this = econObjUpdate;
-	return true;
-}
-
-//----------------------------------------------------------------------------
-// Purpose: Adds the relevant bits to update this object to the message. This
-//			must include any relevant information about which fields are being
-//			updated. This is called once for all subscribers.
-//----------------------------------------------------------------------------
-static CSOEconItem g_msgEconItem;
-bool CEconItem::BAddToMessage( std::string *pBuffer ) const
-{
-	VPROF_BUDGET( "CEconItem::BAddToMessage::std::string", VPROF_BUDGETGROUP_STEAM );
-
-	//this function is called A LOT, therefore we use a static item to avoid a lot of re-allocations. However, this means that
-	//this should never be re-entrant
-	g_msgEconItem.Clear();
-	SerializeToProtoBufItem( g_msgEconItem );
-	return g_msgEconItem.SerializeToString( pBuffer );
-}
-
-//----------------------------------------------------------------------------
-// Purpose: Adds just the item ID to the message so that the client can find
-//			which item to destroy
-//----------------------------------------------------------------------------
-bool CEconItem::BAddDestroyToMessage( std::string *pBuffer ) const
-{
-	CSOEconItem msgItem;
-	msgItem.set_id( GetItemID() );
-	return msgItem.SerializeToString( pBuffer );
-}
-
-//----------------------------------------------------------------------------
-// Purpose: Returns true if this is less than than the object in soRHS. This
-//			comparison is deterministic, but it may not be pleasing to a user
-//			since it is just going to compare raw memory. If you need a sort 
-//			that is user-visible you will need to do it at a higher level that
-//			actually knows what the data in these objects means.
-//----------------------------------------------------------------------------
-bool CEconItem::BIsKeyLess( const CSharedObject & soRHS ) const
-{
-	Assert( GetTypeID() == soRHS.GetTypeID() );
-	const CEconItem & soSchemaRHS = (const CEconItem &)soRHS;
-
-	return m_ulID < soSchemaRHS.m_ulID;
-}
-
-//----------------------------------------------------------------------------
-// Purpose: Copy the data from the specified schema shared object into this. 
-//			Both objects must be of the same type.
-//----------------------------------------------------------------------------
-void CEconItem::Copy( const CSharedObject & soRHS )
-{
-	*this = (const CEconItem &)soRHS;
-}
-
-//----------------------------------------------------------------------------
-// Purpose: Dumps diagnostic information about the shared object
-//----------------------------------------------------------------------------
-void CEconItem::Dump() const
-{
-	CSOEconItem msgItem;
-	SerializeToProtoBufItem( msgItem );
-	CProtoBufSharedObjectBase::Dump( msgItem );
-}
-
 
 //-----------------------------------------------------------------------------
 // Purpose: Deserializes an item from a KV object

@@ -10,6 +10,7 @@
 #include "cbase.h"
 #include "cs_gamerules.h"
 #include "cs_bot.h"
+#include "tier1/fmtstr.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"

@@ -5,10 +5,10 @@
 //=============================================================================//
 #include "cbase.h"
 #include "networkstringtabledefs.h"
-#include "gcsdk/protobufsharedobject.h"
 #include "cs_econ_item_string_table.h"
 #include "econ_item_view.h"
 #include "econ_item_inventory.h"
+#include "base_gcmessages.pb.h"
 
 #ifdef CLIENT_DLL
 	#include "networkstringtable_clientdll.h"
@@ -75,10 +75,7 @@ void OnStringTableEconItemsChanged( void *object, INetworkStringTable *stringTab
 			if ( !msgItem.ParseFromArray( pEconItemData, dataLength ) )
 				return;
 
-			CEconItem *pItem = (CEconItem *)GCSDK::CSharedObject::Create( CEconItem::k_nTypeID );
-			if( !pItem )
-				return;
-
+			CEconItem *pItem = new CEconItem;
 			pItem->DeserializeFromProtoBufItem( msgItem );
 
 			g_EconItemMap.InsertOrReplace( pItem->GetItemID(), pItem );

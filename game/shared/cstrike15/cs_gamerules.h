@@ -265,8 +265,7 @@ class CCSUsrMsg_PlayerDecalDigitalSignature; // forward declare proto message
 
 #if !defined( CLIENT_DLL )
 
-// forward declare GC message
-class CMsgGCCStrike15_v2_MatchmakingServerRoundStats;
+// forward declare the match reservation message
 class CMsgGCCStrike15_v2_MatchmakingGC2ServerReserve;
 
 int ScramblePlayersSort( CCSPlayer* const *p1, CCSPlayer* const *p2 );
@@ -449,8 +448,6 @@ public:
 	void EndWarmup( void );
 
 	virtual bool IsTeamChangeSilent( CBasePlayer *pPlayer, int iTeamNum, bool bAutoTeam, bool bSilent ) { return bSilent || m_bForceTeamChangeSilent; }
-
-	void CheckForGiftsLeaderboardUpdate();
 #endif
 
 	bool IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer );
@@ -871,9 +868,6 @@ public:
 
 	void PlayerTookDamage( CCSPlayer* player, const CTakeDamageInfo &damageInfo );
 
-	void SendKickBanToGC( CCSPlayer *pPlayer, EMsgGCCStrike15_v2_MatchmakingKickBanReason_t eReason );
-	void SendKickBanToGCforAccountId( uint32 uiAccountId, EMsgGCCStrike15_v2_MatchmakingKickBanReason_t eReason );
-
 	virtual bool PlayTextureSounds( void ) { return true; }
 	// Let the game rules specify if fall death should fade screen to black
 	virtual bool  FlPlayerFallDeathDoesScreenFade( CBasePlayer *pl ) { return FALSE; }
@@ -1200,9 +1194,7 @@ public:
 	uint32 m_numSpectatorsCountMax;
 	uint32 m_numSpectatorsCountMaxTV;
 	uint32 m_numSpectatorsCountMaxLnk;
-	CMsgGCCStrike15_v2_MatchmakingServerRoundStats *m_pQueuedMatchmakingReportedRoundStats;
 	static CMsgGCCStrike15_v2_MatchmakingGC2ServerReserve sm_QueuedServerReservation;
-	void ReportRoundEndStatsToGC( CMsgGCCStrike15_v2_MatchmakingServerRoundStats **ppAllocateStats = NULL );
 
 	struct CQMMPlayerData_t
 	{
@@ -1278,11 +1270,6 @@ public:
 		// TODO: If we have more attributes we want to be processed with the timed rewards job, try to generify this
 		typedef CUtlMap< itemid_t, attrib_value_t, int, CDefLess< itemid_t > > StattrakMusicKitValues_t;
 		StattrakMusicKitValues_t m_mapMusicKitUpdates;
-
-		// once the player purchases an econ item, cache it and rebuy it from the cache.
-		typedef CUtlMap< uint16, item_definition_index_t, int16, CDefLess< uint16 > > LoadoutSlotToDefIndexMap_t;
-		LoadoutSlotToDefIndexMap_t m_mapLoadoutSlotToItem[ 2 ];
-
 	};
 	typedef CUtlMap< uint32, CQMMPlayerData_t *, int32, CDefLess< uint32 > > QueuedMatchmakingPlayersDataMap_t;
 	QueuedMatchmakingPlayersDataMap_t m_mapQueuedMatchmakingPlayersData;
@@ -1293,14 +1280,6 @@ public:
 		return ( idx == m_mapQueuedMatchmakingPlayersData.InvalidIndex() ) ? NULL : m_mapQueuedMatchmakingPlayersData.Element( idx );
 	}
 	CQMMPlayerData_t * QueuedMatchmakingPlayersDataFindOrCreate( CCSPlayer *pPlayer );
-
-	struct CGcBanInformation_t
-	{
-		uint32 m_uiReason;
-		double m_dblExpiration;
-	};
-	typedef CUtlMap< uint32, CGcBanInformation_t > GcBanInformationMap_t;
-	static GcBanInformationMap_t sm_mapGcBanInformation;
 
 	bool m_bForceTeamChangeSilent;
 	bool m_bLoadingRoundBackupData;

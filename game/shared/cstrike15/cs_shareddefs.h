@@ -57,12 +57,6 @@
 #define CSTRIKE_DEMO_PRESSBUILD		0
 #endif
 
-// Code for subscribing to SO caches for other players is disabled on the client because
-// we don't use it, and the optimization to have the server send all inventory data instead
-// of the gc has broken it. If we need that in the future for some reason, re-enable and figure out 
-// how to network (subscribing is expensive, probably should network from server like dota does).
-//#define ENABLE_CLIENT_INVENTORIES_FOR_OTHER_PLAYERS
-
 // E3
 #if !defined( CSTRIKE_E3_BUILD )
 #define CSTRIKE_E3_BUILD		0

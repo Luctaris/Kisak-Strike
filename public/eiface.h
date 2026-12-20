@@ -62,7 +62,6 @@ class CGamestatsData;
 class CSteamID;
 class ISPSharedMemory;
 class CGamestatsData;
-class CEngineGotvSyncPacket;	// forward declare protobuf message here
 
 typedef struct player_info_s player_info_t;
 
@@ -525,11 +524,8 @@ public:
 	// Add HLTV proxy whitelist to bypass password and Steam Auth checks upon connection, as CIDR a.b.c.d/numbits
 	virtual void AddHltvRelayProxyWhitelist( uint32 a, uint32 b, uint32 c, uint32 d, uint32 numbits ) = 0;
 
-	// Server version from the steam.inf, this will be compared to the GC version
+	// Server version from the steam.inf
 	virtual int GetServerVersion() const = 0;
-
-	// On master HLTV this call updates number of external viewers and which portion of those are linked with Steam
-	virtual void UpdateHltvExternalViewers( uint32 numTotalViewers, uint32 numLinkedViewers ) = 0;
 
 	// Check whether sv_shutdown was requested
 	virtual bool WasShutDownRequested() const = 0;
@@ -672,12 +668,6 @@ public:
 	// Builds extended server info for new connecting client
 	virtual KeyValues*		GetExtendedServerInfoForNewClient() = 0;
 
-	// Updates GC information for this server
-	virtual void UpdateGCInformation() = 0;
-
-	// Marks the queue matchmaking game as starting
-	virtual void ReportGCQueuedMatchStart( int32 iReservationStage, uint32 *puiConfirmedAccounts, int numConfirmedAccounts ) = 0;
-
 	// Get the published file id for the community map this server is running. 0 if non-ugc map or no map is running.
 	virtual PublishedFileId_t GetUGCMapFileID( const char* szMapPath ) = 0;
 	
@@ -711,9 +701,6 @@ public:
 
 	// Network channel notification from engine to game server code
 	virtual void OnEngineClientNetworkEvent( edict_t *edictClient, uint64 ullSteamID, int nEventType, void *pvParam ) = 0;
-
-	// Engine notifying GC with a message
-	virtual void EngineGotvSyncPacket( const CEngineGotvSyncPacket *pPkt ) = 0;
 
 	// GOTV client attempt redirect over SDR
 	virtual bool OnEngineClientProxiedRedirect( uint64 ullClient, const char *adrProxiedRedirect, const char *adrRegular ) = 0;

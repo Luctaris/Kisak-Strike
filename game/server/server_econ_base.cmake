@@ -5,7 +5,6 @@ include(${CMAKE_MODULE_PATH}/common_functions.cmake)
 MacroRequired( SRCDIR )
 
 include_directories(${SRCDIR}/game/shared/econ)
-include_directories(${SRCDIR}/gcsdk/steamextra)
 
 #$Folder	"Economy"
 #{
@@ -23,3 +22,5 @@ include_directories(${SRCDIR}/gcsdk/steamextra)
 
     target_sources(${OUTBINNAME} PRIVATE "${SRCDIR}/game/shared/econ/localization_provider.cpp")
 #}
+
+target_sources(${OUTBINNAME} PRIVATE "${SRCDIR}/common/steamid.cpp")

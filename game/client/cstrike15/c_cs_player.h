@@ -250,9 +250,6 @@ protected:
 
 //-----------------------------------------------------------------------------
 class C_CSPlayer : public C_BasePlayer, public CGameEventListener, public ICSPlayerAnimStateHelpers
-#if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-	, public IHasAttributes
-#endif
 {
 public:
 	DECLARE_CLASS( C_CSPlayer, C_BasePlayer );
@@ -1066,49 +1063,6 @@ private:
 public: 
 	int GetEloBracket( void ) const;
 	void SetEloBracket ( int bracket );
-
-#if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-
-public:
-	// IHasAttributes
-	CAttributeManager		*GetAttributeManager( void ) {
-#if defined( USE_PLAYER_ATTRIBUTE_MANAGER )
-		return &m_AttributeManager;
-#else
-		return NULL;
-#endif
-	}
-	CAttributeContainer		*GetAttributeContainer( void ) { return NULL; }
-	CBaseEntity				*GetAttributeOwner( void ) { return NULL; }
-	CAttributeList			*GetAttributeList( void ) {
-#if defined( USE_PLAYER_ATTRIBUTE_MANAGER )
-		return &m_AttributeList;
-#else
-		return NULL;
-#endif
-	}
-	virtual void			ReapplyProvision( void ) { return; }
-
-#if defined( USE_PLAYER_ATTRIBUTE_MANAGER )
-protected:
-	CNetworkVarEmbedded(	CAttributeContainerPlayer, m_AttributeManager );
-#endif
-
-	//----------------------------
-	// INVENTORY MANAGEMENT
-public:
-	// Inventory access
-#if defined ENABLE_CLIENT_INVENTORIES_FOR_OTHER_PLAYERS
-	CCSPlayerInventory	*Inventory( void );
-	CEconItemView *GetEquippedItemInLoadoutSlot( int iLoadoutSlot ) { return Inventory()->GetInventoryItemByItemID( m_EquippedLoadoutItemIndices[iLoadoutSlot] ); }
-	CEconItemView *GetEquippedItemInLoadoutSlotOrBaseItem( int iLoadoutSlot );
-#endif
-
-private:
-	// Items that have been equipped on this player instance (the inventory loadout may have changed)
-	itemid_t				m_EquippedLoadoutItemIndices[LOADOUT_POSITION_COUNT];
-
-#endif //!defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
 
 public:
 	void	ClearAllBulletHitModels( void );

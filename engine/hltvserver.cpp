@@ -986,17 +986,6 @@ void CHLTVServer::GetExternalStats( int &numExternalTotalViewers, int &numExtern
 	numExternalLinkedViewers = m_nExternalLinkedViewers;
 }
 
-void CHLTVServer::UpdateHltvExternalViewers( uint32 numTotalViewers, uint32 numLinkedViewers )
-{
-	if ( !IsMasterProxy() )
-		return;
-	if ( !IsActive() )
-		return;
-
-	m_nExternalTotalViewers = numTotalViewers;
-	m_nExternalLinkedViewers = numLinkedViewers;
-}
-
 const netadr_t *CHLTVServer::GetRelayAddress( void )
 {
 	if ( IsMasterProxy() )

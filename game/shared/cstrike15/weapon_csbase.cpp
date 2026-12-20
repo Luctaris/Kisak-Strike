@@ -6,6 +6,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "tier1/fmtstr.h"
 #include "in_buttons.h"
 #include "takedamageinfo.h"
 #include "weapon_csbase.h"

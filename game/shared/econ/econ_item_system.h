@@ -20,8 +20,6 @@
 
 #define INVALID_ITEM_INDEX			-1
 
-#define GC_MOTD_CACHE_FILE			"cfg/motd_entries.txt"
-
 // The item system parses and creates a list of item classes from the item_classes.txt file.
 
 //-----------------------------------------------------------------------------
@@ -115,24 +113,5 @@ private:
 };
 
 CEconItemSystem *ItemSystem( void );
-
-// CGCFetchWebResource
-class CGCFetchWebResource : public GCSDK::CGCClientJob
-{
-public:
-	CGCFetchWebResource( GCSDK::CGCClient *pClient, CUtlString strName, CUtlString strURL, bool bForceSkipCache = false, KeyValues *pkvGETParams = NULL );
-	virtual ~CGCFetchWebResource();
-
-	bool BYieldingRunGCJob();
-	void OnHTTPCompleted( HTTPRequestCompleted_t *arg, bool bFailed );
-
-private:
-	CUtlString m_strName;
-	CUtlString m_strURL;
-	bool m_bForceSkipCache;
-	bool m_bHTTPCompleted;
-	KeyValues *m_pkvGETParams;
-	CCallResult< CGCFetchWebResource, HTTPRequestCompleted_t > callback;
-};
 
 #endif // ECON_ITEM_SYSTEM_H

@@ -57,7 +57,6 @@ static int s_nPs3TrophyStorageSizeKB = 0;
 #include "c_cs_player.h"
 #include "inputsystem/iinputsystem.h"
 
-#include "cstrike15_gcmessages.pb.h"
 
 #if defined( _X360 )
 #include "xparty.h" // For displaying the Party Voice -> Game Voice notification, per requirements

@@ -19,10 +19,6 @@
 //[tj]removing this to get voting to compile
 //#include "cs_gcmessages.h"
 
-#ifdef CLIENT_DLL
-#include "gc_clientsystem.h"
-#endif // CLIENT_DLL
-
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -147,7 +143,6 @@ void CKickIssue::ExecuteCommand( void )
 		// Check the cached value of player crashed state
 		if ( ( sv_vote_kick_ban_duration.GetInt() > 0 ) && !m_bPlayerCrashed )
 		{
-			CSGameRules()->SendKickBanToGC( subject, k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_VotedOff );
 			// don't roll the kick command into this, it will fail on a lan, where kickid will go through
 			engine->ServerCommand( CFmtStr( "banid %d %d;", sv_vote_kick_ban_duration.GetInt(), subject->GetUserID() ) );
 		}
@@ -157,9 +152,7 @@ void CKickIssue::ExecuteCommand( void )
 	else if ( !m_bPlayerCrashed && m_steamIDtoBan.IsValid() && ( sv_vote_kick_ban_duration.GetInt() > 0 ) )
 	{
 		// Player has already disconnected, but let's still ban him!
-		CSGameRules()->SendKickBanToGCforAccountId( m_steamIDtoBan.GetAccountID(), k_EMsgGCCStrike15_v2_MatchmakingKickBanReason_VotedOff );
-
-		// Also enlist this user's SteamID in the banlist
+		// Enlist this user's SteamID in the banlist
 		engine->ServerCommand( CFmtStr( "banid %d STEAM64BITID_%llu;", sv_vote_kick_ban_duration.GetInt(), m_steamIDtoBan.ConvertToUint64() ) );
 	}
 }

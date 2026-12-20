@@ -8,6 +8,7 @@
 #include "triggers.h"
 #include "cs_player.h"
 #include "cs_team.h"
+#include "tier1/fmtstr.h"
 
 
 //======================================

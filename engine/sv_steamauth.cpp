@@ -1128,9 +1128,6 @@ void CSteam3Server::SendUpdatedServerDetails()
 //		IClient	*c = sv.GetClient( i );
 //		Msg("  %d: %s, connected=%d, replay=%d, fake=%d\n", i, c->GetClientName(), c->IsConnected() ? 1 : 0, c->IsReplay() ? 1 : 0, c->IsFakeClient() ? 1 : 0 );
 //	}
-
-	if ( serverGameDLL && GetGSSteamID().IsValid() )
-		serverGameDLL->UpdateGCInformation();
 }
 
 bool CSteam3Server::IsMasterServerUpdaterSharingGameSocket()

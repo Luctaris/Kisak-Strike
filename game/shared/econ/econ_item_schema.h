@@ -51,7 +51,6 @@ class CEconItem;
 #endif
 
 class CEconItemSchema;
-class CEconSharedObjectCache;
 class CSOItemRecipe;
 class CStickerList;
 
@@ -232,8 +231,8 @@ struct static_attrib_t
 	//			}
 	//		}
 	//
-	// The "force_gc_to_generate" and "use_custom_logic" fields will only be parsed on the GC. Will return
-	// true/false based on whether the whole attribute and value parsed successfully.
+	// Attributes with "force_gc_to_generate" set aren't applied as static attributes, and "use_custom_logic"
+	// isn't read. Will return true/false based on whether the whole attribute and value parsed successfully.
 	bool BInitFromKV_MultiLine( const char *pszContext, KeyValues *pKVAttribute, CUtlVector<CUtlString> *pVecErrors );
 
 	// Parses a single subsection from a single-line attribute block that looks like:
@@ -250,14 +249,6 @@ struct static_attrib_t
 
 	// Data access helper.
 	const class CEconItemAttributeDefinition *GetAttributeDefinition() const;
-};
-
-enum EWebResourceStatus
-{
-	kWebResource_InvalidName,
-	kWebResource_NotLoaded, 
-	kWebResource_Loading, 
-	kWebResource_Loaded, 
 };
 
 struct WeaponPaintableMaterial_t
@@ -3026,32 +3017,6 @@ struct kill_eater_score_type_t
 };
 
 //-----------------------------------------------------------------------------
-// CWebResource
-//-----------------------------------------------------------------------------
-class CWebResource
-{
-public:
-	CWebResource() : m_bOnDemand( false ), m_pKeyValues( NULL ), m_fnLoadCallback( NULL ) {}
-	CWebResource( const CWebResource& other )
-	{
-		m_strName = other.m_strName;
-		m_strURL = other.m_strURL;
-		m_bOnDemand = other.m_bOnDemand;
-		m_pKeyValues = other.m_pKeyValues->MakeCopy();
-		m_fnLoadCallback = other.m_fnLoadCallback;
-	}
-	~CWebResource() { m_pKeyValues->deleteThis(); }
-
-	CUtlString	m_strName;
-	CUtlString	m_strURL;
-	bool		m_bOnDemand;
-	KeyValues*	m_pKeyValues;
-	void (*m_fnLoadCallback)( const char*, KeyValues* );
-
-	static		bool	s_Initialized;
-};
-
-//-----------------------------------------------------------------------------
 // CForeignAppImports
 // Defines the way a single foreign app's items are mapped into this app
 //-----------------------------------------------------------------------------
@@ -3087,7 +3052,7 @@ private:
 //			interface consisting of ConvertTypedValueToByteStream()	and ConvertByteStreamToTypedValue(),
 //			both of which do work on statically-typed values that don't exist at higher levels.
 //
-//		CSchemaAttributeTypeBase< TAttribSchType, TAttribInMemoryType >:
+//		CSchemaAttributeTypeBase< TAttribInMemoryType >:
 //
 //			This handles the schema-related functions on ISchemaAttributeType. These exist at a lower
 //			inheritance level than ISchemaAttributeTypeBase to allow code that needs to work type-safely
@@ -3098,7 +3063,7 @@ private:
 //			subclasses of CSchemaAttributeTypeBase, for example CSchemaAttributeType_Default, which
 //			implements all of the old, untyped attribute system logic.
 //
-//		CSchemaAttributeTypeProtobufBase< TAttribSchType, TProtobufValueType >
+//		CSchemaAttributeTypeProtobufBase< TProtobufValueType >
 //
 //			An easy way of automating most of the work for making a new attribute type is to have
 //			the in-memory format be a protobuf object, allowing reflection, automatic network support,
@@ -3106,23 +3071,14 @@ private:
 //
 // Creating a new custom protobuf attribute consists of three steps:
 //
-//		- create a new DB table that will hold your attribute data. This needs an itemid_t-sized item ID
-//		  column named "ItemID", an attrib_definition_index_t-sized definition index column named "AttrDefIndex",
-//		  and then whatever data you want to store.
-//
 //		- create a new protobuf message type that will hold your custom attribute contents. This exists
-//		  on the client and the GC in the same format.
+//		  on the client and the server in the same format.
 //
 //		- implement a subclass of CSchemaAttributeTypeProtobufBase<>, for example:
 //
-//				class CSchemaAttributeType_StrangeScore : public CSchemaAttributeTypeProtobufBase< GC_SCH_REFERENCE( CSchItemAttributeStrangeScore ) CAttribute_StrangeScore >
+//				class CSchemaAttributeType_StrangeScore : public CSchemaAttributeTypeProtobufBase< CAttribute_StrangeScore >
 //				{
-//					virtual void ConvertEconAttributeValueToSch( itemid_t unItemId, const CEconItemAttributeDefinition *pAttrDef, const union attribute_data_union_t& value, GCSDK::CRecordBase *out_pSchRecord ) const OVERRIDE;
-//					virtual void LoadSchToEconAttributeValue( CEconItem *pTargetItem, const CEconItemAttributeDefinition *pAttrDef, const GCSDK::CRecordBase *pSchRecord ) const OVERRIDE;
 //				};
-//
-//		  Implement these two GC-only functions to convert from the in-memory format to the DB format and
-//		  vice versa and you're good to go.
 //
 //		- register the new type in CEconItemSchema::BInitAttributeTypes().
 //
@@ -3132,8 +3088,7 @@ private:
 // Functions that start with "Convert" change the format of an attribute value (in a type-safe way wherever
 // possible), copying the value from one of the passed-in parameters to the other. Functions that start with
 // "Load" do a format conversion, but also add the post-conversion value to the passed-in CEconItem. This
-// comes up most often when generating new items, either from the DB (LoadSch), the network (LoadByteSteam),
-// or creation of a new item on the GC (LoadOrGenerate).
+// comes up most often when loading items from the network (LoadByteStream).
 class ISchemaAttributeType
 {
 public:
@@ -3547,20 +3502,6 @@ struct attr_type_t
 	}
 };
 
-#if defined(CLIENT_DLL) || defined(GAME_DLL)
-class IDelayedSchemaData
-{
-public:
-	virtual ~IDelayedSchemaData() {}
-	virtual bool InitializeSchema( CEconItemSchema *pItemSchema ) = 0;
-
-protected:
-	// Passing '0' as the expected version means "we weren't expecting any version in particular" and will
-	// skip the sanity checking.
-	bool InitializeSchemaInternal( CEconItemSchema *pItemSchema, CUtlBuffer& bufRawData, bool bInitAsBinary, uint32 nExpectedVersion );
-};
-#endif // defined(CLIENT_DLL) || defined(GAME_DLL)
-
 class CEconStorePriceSheet;
 
 class CEconItemSchema : public IEconItemSchema
@@ -3587,16 +3528,6 @@ public:
 
 	// Perform the computation used to calculate the schema version
 	static uint32 CalculateKeyValuesVersion( KeyValues *pKV );
-
-#if defined(CLIENT_DLL) || defined(GAME_DLL)
-	// This function will immediately reinitialize the schema if it's safe to do so, or store off the data
-	// if it isn't safe to update at the moment.
-	void		MaybeInitFromBuffer( IDelayedSchemaData *pDelayedSchemaData );
-
-	// If there is saved schema initialization data, initialize it now. If there is no saved data, this
-	// will return success.
-	bool		BInitFromDelayedBuffer();
-#endif // defined(CLIENT_DLL) || defined(GAME_DLL)
 
 	// Accessors to the base properties
 	equipped_class_t	GetFirstValidClass() const							{ return m_unFirstValidClass; }
@@ -3772,12 +3703,6 @@ public:
 	virtual int GetSoundMaterialCount( void ) { return m_mapSoundMaterials.Count(); }
 	virtual int GetSoundMaterialIDByIndex( int nIndex );
 
-#ifdef CLIENT_DLL
-	// Web Resources
-	EWebResourceStatus LoadWebResource( CUtlString pszName, void (*fnCallback)( const char*, KeyValues* ), bool bForceReload=false );
-	void SetWebResource( CUtlString strName, KeyValues* pResourceKV );
-#endif
-
 	// Pro players data
 	const CProPlayerData * GetProPlayerDataByAccountID( uint32 unAccountID ) const;
 	const CUtlVector< const CProPlayerData * > * GetProPlayersDataForEventIDTeamID( int nEventID, int nTeamID ) const;
@@ -3916,10 +3841,6 @@ private:
 
 	bool BInitProPlayers( KeyValues *pKVData, CUtlVector<CUtlString> *pVecErrors );
 
-#ifdef CLIENT_DLL
-	bool BInitWebResources( KeyValues *pKVWebResources, CUtlVector<CUtlString> *pVecErrors );
-#endif
-
 	bool BPostSchemaInitStartupChecks( CUtlVector<CUtlString> *pVecErrors );
 
 	virtual attachedparticlesystem_t GetAttachedParticleSystemInfo( KeyValues* pParticleSystemKV, int32 nItemIndex ) const;
@@ -4000,9 +3921,6 @@ private:
 	// List of events that award items based on time played
 	CUtlVector<CTimedItemRewardDefinition>				m_vecTimedRewards;
 
-	// List of web resources.
-	CUtlDict<CWebResource*, int>						m_dictWebResources;
-
 	// List of alternate icons.
 	AlternateIconsMap_t	m_mapAlternateIcons;
 
@@ -4075,9 +3993,6 @@ private:
 	ArmoryStringDict_t m_dictArmoryItemClassesDataStrings;
 	ArmoryStringDict_t m_dictArmoryAttributeDataStrings;
 	ArmoryStringDict_t m_dictArmoryItemDataStrings;
-
-	// Used for delaying the parsing of the item schema until its safe to swap out the back end data.
-	IDelayedSchemaData *m_pDelayedSchemaData;
 #endif
 
 	CUtlVector< CEconItemDefinition * > m_vecBundles;	// A cached list of all bundles

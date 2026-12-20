@@ -131,8 +131,6 @@ $Project "Client (CSGO)"
 
 			$File	"$SRCDIR/game/shared/cstrike15/cs_econ_item_string_table.cpp"
 			$File	"$SRCDIR/game/shared/cstrike15/cs_econ_item_string_table.h"
-			$File	"$SRCDIR/game/shared/econ/econ_game_account_client.h"
-			$File	"$SRCDIR/game/shared/econ/econ_game_account_client.cpp"
 		}
 
 		$Folder	"CounterStrike DLL"

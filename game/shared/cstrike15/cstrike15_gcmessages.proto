@@ -1,8 +1,5 @@
 // LWSS: Grabbed from retail November 17th 2020
 
-import "steammessages.proto";
-import "engine_gcmessages.proto";
-
 option optimize_for = SPEED;
 option cc_generic_services = false;
 
@@ -77,7 +74,6 @@ enum ECsgoGCMsg {
 	k_EMsgGCCStrike15_v2_GlobalChat_Subscribe = 9181;
 	k_EMsgGCCStrike15_v2_GlobalChat_Unsubscribe = 9182;
 	k_EMsgGCCStrike15_v2_ClientAuthKeyCode = 9183;
-	k_EMsgGCCStrike15_v2_GotvSyncPacket = 9184;
 	k_EMsgGCCStrike15_v2_ClientPlayerDecalSign = 9185;
 	k_EMsgGCCStrike15_v2_ClientLogonFatalError = 9187;
 	k_EMsgGCCStrike15_v2_ClientPollState = 9188;
@@ -934,19 +930,19 @@ message CMsgGCCStrike15_v2_GC2ClientTournamentInfo {
 }
 
 message CSOEconCoupon {
-	optional uint32 entryid = 1 [(key_field) = true];
+	optional uint32 entryid = 1;
 	optional uint32 defidx = 2;
 	optional fixed32 expiration_date = 3;
 }
 
 message CSOQuestProgress {
-	optional uint32 questid = 1 [(key_field) = true];
+	optional uint32 questid = 1;
 	optional uint32 points_remaining = 2;
 	optional uint32 bonus_points = 3;
 }
 
 message CSOAccountSeasonalOperation {
-	optional uint32 season_value = 1 [(key_field) = true];
+	optional uint32 season_value = 1;
 	optional uint32 tier_unlocked = 2;
 	optional uint32 premium_tiers = 3;
 	optional uint32 mission_id = 4;
@@ -1006,10 +1002,6 @@ message CMsgGCCStrike15_v2_GCToClientChat {
 message CMsgGCCStrike15_v2_ClientAuthKeyCode {
 	optional uint32 eventid = 1;
 	optional string code = 2;
-}
-
-message CMsgGCCStrike15_GotvSyncPacket {
-	optional .CEngineGotvSyncPacket data = 1;
 }
 
 message PlayerDecalDigitalSignature {

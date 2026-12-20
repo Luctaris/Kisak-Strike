@@ -10,7 +10,7 @@
 #include "utlrbtree.h"
 #include "utlvector.h"
 #include "utlmap.h"
-#include "../gcsdk/steamextra/tier1/utlhashmaplarge.h"
+#include "tier1/utlhashmaplarge.h"
 #include "filesystem.h"
 #include "sv_log.h"
 #include "tier1/ns_address.h"

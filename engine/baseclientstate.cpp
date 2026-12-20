@@ -2083,7 +2083,7 @@ void CBaseClientState::HandleDeferredConnection()
 			) )
 		{
 			static const bool s_bAllowLanWhitelist = !CommandLine()->FindParm( "-ignorelanwhitelist" );
-			bCanSendConnectPacketRightNow = // only allow for LAN server setup to bypass GC auth
+			bCanSendConnectPacketRightNow = // only for LAN server setup
 				dc.m_adrServerAddress.IsLocalhost() || dc.m_adrServerAddress.IsLoopback()		// localhost/loopback
 				|| ( s_bAllowLanWhitelist && dc.m_adrServerAddress.IsReservedAdr() )			// LAN RFC 1918
 				;
@@ -2096,7 +2096,7 @@ void CBaseClientState::HandleDeferredConnection()
 			return;
 		}
 
-		// Check that if we are falling through we have a good game server Steam ID to ask GC about
+		// Check that if we are falling through we have a good game server Steam ID
 		if ( !dc.m_unGSSteamID || !CSteamID( dc.m_unGSSteamID ).BGameServerAccount() )
 		{
 			Disconnect( true ); // cannot retry this attempt - the GS SteamID is not good
@@ -2104,14 +2104,7 @@ void CBaseClientState::HandleDeferredConnection()
 			return;
 		}
 		
-		//
-		// Otherwise we require that client obtained a GS cookie from GC
-		// which allows GC to deny connections to blacklisted game servers
-		//
-		//lwss - connect even without GC reservation.
-        {
-            SendConnectPacket( dc.m_adrServerAddress, dc.m_nChallenge, dc.m_nAuthprotocol, dc.m_unGSSteamID, dc.m_bGSSecure );
-        }
+		SendConnectPacket( dc.m_adrServerAddress, dc.m_nChallenge, dc.m_nAuthprotocol, dc.m_unGSSteamID, dc.m_bGSSecure );
 	}
 	else
 #endif

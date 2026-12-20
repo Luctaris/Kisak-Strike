@@ -26,7 +26,6 @@ class CMenu;
 class CHintMessageQueue;
 class CNavArea;
 class CCSBot;
-class CEconPersonaDataPublic;
 class CCSUsrMsg_PlayerDecalDigitalSignature;
 
 #include "cs_player_rank_shared.h"
@@ -266,9 +265,6 @@ public:
 // >> CounterStrike player
 //=============================================================================
 class CCSPlayer : public CBaseMultiplayerPlayer, public ICSPlayerAnimStateHelpers
-#if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-	, public IHasAttributes, public IInventoryUpdateListener
-#endif
 {
 public:
 	DECLARE_CLASS( CCSPlayer, CBaseMultiplayerPlayer );
@@ -285,7 +281,6 @@ public:
 	virtual void		Precache();
 	virtual void		Spawn();
 	virtual void		InitialSpawn( void );
-	virtual void		UpdateOnRemove( void );
 	virtual void		PostSpawnPointSelection( void );
 	
 	void SetCSSpawnLocation( Vector position, QAngle angle );
@@ -679,19 +674,12 @@ public:
 	void SetDeathCamMusicIndex( int nDeathCamMusicIndex ) { m_nDeathCamMusic = nDeathCamMusicIndex; }
 	int GetDeathCamMusicIndex( void ) { return m_nDeathCamMusic; }
 
-	void UpdateEquippedCoinFromInventory();
 	void SetRank( MedalCategory_t category, MedalRank_t rank );
 	MedalRank_t GetRank( MedalCategory_t category ) { return m_rank.Get( category ); }
 	void UpdateRankFromKV( KeyValues *pKV );
 
-	void UpdateEquippedMusicFromInventory();
 	void SetMusicID( uint16 unMusicID );
 	uint32 GetMusicID( ) { return m_unMusicID.Get(); }
-
-	void UpdateEquippedPlayerSprayFromInventory();
-
-	void UpdatePersonaDataFromInventory();
-	CEconPersonaDataPublic const * GetPersonaDataPublic() const;
 
 	virtual void AwardAchievement( int iAchievement, int iCount = 1 );
 
@@ -814,9 +802,6 @@ private:
 
 	uint16 m_unEquippedPlayerSprayIDs[ /*LOADOUT_POSITION_SPRAY3*/ LOADOUT_POSITION_SPRAY0 + 1 - LOADOUT_POSITION_SPRAY0 ];
 	bool m_bNeedToUpdatePlayerSprayFromInventory;
-
-	CEconPersonaDataPublic *m_pPersonaDataPublic;
-	bool m_bNeedToUpdatePersonaDataPublicFromInventory;
 
 protected:
 	void AttemptToExitFreezeCam( void );
@@ -1646,44 +1631,6 @@ public:
 	PreControlData	GetBotPreControlData( void ) { return m_PreControlData; }
 
 #endif // #if CS_CONTROLLABLE_BOTS_ENABLED
-
-#if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-
-public:
-	// IHasAttributes
-	CAttributeManager		*GetAttributeManager( void ) {
-#if defined( USE_PLAYER_ATTRIBUTE_MANAGER )
-		return &m_AttributeManager;
-#else
-		return NULL;
-#endif
-	}
-	CAttributeContainer		*GetAttributeContainer( void ) { return NULL; }
-	CBaseEntity				*GetAttributeOwner( void ) { return NULL; }
-	CAttributeList			*GetAttributeList( void ) {
-#if defined( USE_PLAYER_ATTRIBUTE_MANAGER )
-		return &m_AttributeList;
-#else
-		return NULL;
-#endif
-	}
-	virtual void			ReapplyProvision( void ) { return; }
-
-#if defined( USE_PLAYER_ATTRIBUTE_MANAGER )
-protected:
-	CNetworkVarEmbedded( CAttributeContainerPlayer, m_AttributeManager );
-#endif
-
-	//----------------------------
-	// ECONOMY INVENTORY MANAGEMENT
-public:
-	// IInventoryUpdateListener
-	virtual void InventoryUpdated( CPlayerInventory *pInventory );
-	virtual void SOCacheUnsubscribed( const CSteamID & steamIDOwner ) { /*m_Shared.SetLoadoutUnavailable( true );*/ }
-	void		VerifySOCache();
-#endif //!defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
-
-	void		UpdateInventory( bool bInit );
 
 	// Inventory access
 	CCSPlayerInventory	*Inventory( void ) { return &m_Inventory; }

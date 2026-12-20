@@ -396,21 +396,6 @@ ScaleformComponent_##category##_##eventname##_event SF_COMPONENT_EVENT_OBJECT_NA
 					{ "GetScaleformComponentEventParamString", reinterpret_cast<ScaleformUIFunctionHandler>( &T::ScaleformComponentHost_GetScaleformComponentEventParamString )} \
 
 
-		// Registration of GC job handler for scaleform components
-#define SF_COMPONENT_GC_REG_JOB( gcclientclass, cjobclass, cmsgclass, gcmsgid, ccomponentclass, ccomponentfn ) \
-class cjobclass : public GCSDK::CGCClientJob \
-				{ \
-public: \
-	cjobclass( GCSDK::CGCClient *pGCClient ) : GCSDK::CGCClientJob( pGCClient ) { } \
-	virtual bool BYieldingRunJobFromMsg( GCSDK::IMsgNetPacket *pNetPacket ) \
-					{ \
-	GCSDK::CProtoBufMsg<cmsgclass> msg( pNetPacket ); \
-	ccomponentclass::GetInstance()->ccomponentfn( msg.Body() ); \
-	return true; \
-					} \
-				}; \
-GC_REG_CLIENT_JOB( cjobclass, gcmsgid );
-
 inline char const * HelperSfGetStringParamSafe(SF_DEFAULT_PARAMS_DECL, int iParam, char const *szDefault = NULL)
 {
 	if ((iParam >= 0)
@@ -442,7 +427,6 @@ inline char const * HelperSfGetStringParamSafe(SF_DEFAULT_PARAMS_DECL, int iPara
 #define SF_COMPONENT_HOST_DECL()
 #define SF_COMPONENT_HOST_IMAGE_CACHE_ENABLE( bEnable )
 #define SF_COMPONENT_HOST_API_DEF()
-#define SF_COMPONENT_GC_REG_JOB( gcclientclass, cjobclass, cmsgclass, gcmsgid, ccomponentclass, ccomponentfn )
 
 #endif  // USE_SCALEFORM_BINDINGS
 
@@ -699,21 +683,6 @@ SF_COMPONENT_DEFINE_EVENT( category, eventname )
 		xuidVarName = friendId.ConvertToUint64(); \
 				} \
 				}
-
-// Registration of GC job handler for ui component
-#define UI_COMPONENT_GC_REG_JOB( gcclientclass, cjobclass, cmsgclass, gcmsgid, ccomponentclass, ccomponentfn ) \
-class cjobclass : public GCSDK::CGCClientJob \
-{ \
-public: \
-	explicit cjobclass( GCSDK::CGCClient *pGCClient ) : GCSDK::CGCClientJob( pGCClient ) { } \
-	virtual bool BYieldingRunJobFromMsg( GCSDK::IMsgNetPacket *pNetPacket ) \
-				{ \
-	GCSDK::CProtoBufMsg<cmsgclass> msg( pNetPacket ); \
-	ccomponentclass::GetInstance()->ccomponentfn( msg.Body() ); \
-	return true; \
-				} \
-}; \
-GC_REG_CLIENT_JOB( cjobclass, gcmsgid );
 
 
 // Function decl/impl helpers for ui component code that will be called by scaleform and/or javascript

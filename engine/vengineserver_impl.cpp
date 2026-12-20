@@ -1662,15 +1662,6 @@ public:
 			s_arrHltvRelayProxyWhitelist.AddToTail( mask );
 	}
 
-	// On master HLTV this call updates number of external viewers and which portion of those are linked with Steam
-	void UpdateHltvExternalViewers( uint32 numTotalViewers, uint32 numLinkedViewers )
-	{
-		for ( CHltvServerIterator hltv; hltv; hltv.Next() )
-		{
-			hltv->UpdateHltvExternalViewers( numTotalViewers, numLinkedViewers );
-		}
-	}
-
 	void SetDedicatedServerBenchmarkMode( bool bBenchmarkMode )
 	{
 		g_bDedicatedServerBenchmarkMode = bBenchmarkMode;

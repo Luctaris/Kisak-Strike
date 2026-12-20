@@ -9,6 +9,7 @@
 #include "ugc_utils.h"
 #include "tier2/fileutils.h"
 #include "gametypes.h"
+#include "tier1/fmtstr.h"
 
 // TODO: can we swap this out based on steam universe?
 const char* g_szAuthKeyFilename = "webapi_authkey.txt";

@@ -9,10 +9,6 @@
 #include "localization_provider.h"		// needed for locchar_t type
 
 class IEconItemInterface;
-namespace GCSDK
-{
-	class CSharedObjectTypeCache;
-}
 
 //-----------------------------------------------------------------------------
 // Purpose: Generate a description block for an IEconItemInterface. What the

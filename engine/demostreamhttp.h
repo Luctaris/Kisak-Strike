@@ -33,12 +33,10 @@ public:
 	bool PrepareForStreaming( const char * pUrl );
 
 	void SendSync( int nResync = 0 );
-	bool OnEngineGotvSyncPacket( const CEngineGotvSyncPacket *pPkt );
 
 	void StopStreaming();
 	bool IsIdle()const { return m_nState == STATE_IDLE; }
 	void Resync( );
-	void Update();
 
 	virtual const char* GetUrl( void ) OVERRIDE { return m_Url.Get(); }
 	virtual float GetTicksPerSecond( void )OVERRIDE { return m_SyncResponse.flTicksPerSecond; }
@@ -178,7 +176,6 @@ protected:
 	{
 		STATE_IDLE,
 		STATE_SYNC,
-		STATE_RANDOM_WAIT_AND_SYNC,
 		STATE_START,
 		STATE_STREAMING
 	};
@@ -222,7 +219,6 @@ protected:
 	Fragment_t &Fragment( int nFragment );
 protected:
 	CUtlString m_Url;
-	bool m_bSyncFromGc;
 	CUtlIncrementalVector< CPendingRequest > m_PendingRequests;
 	StateEnum_t m_nState;
 	
@@ -233,10 +229,6 @@ protected:
 	IDemoStreamClient *m_pClient;
 
 	CUtlHashtable< int, Fragment_t, IdentityHashFunctor > m_FragmentCache; // TODO: implement freeing old buffers
-
-	// STATE_SYNC                : when to stop streaming
-	// STATE_RANDOM_WAIT_AND_SYNC: when to retry sync
-	double m_dSyncTimeoutEnd;
 
 	SyncParams_t m_SyncParams;
 	SyncResponse_t m_SyncResponse;
