@@ -22,6 +22,7 @@ set_target_properties( ${OUTBINNAME} PROPERTIES
         LIBRARY_OUTPUT_DIRECTORY "${OUTBINDIR}"
         RUNTIME_OUTPUT_DIRECTORY "${OUTBINDIR}"
         )
+UseGameBinDir(${OUTBINNAME} "${OUTBINDIR}")
 
 if( LINUXALL AND NOT DEDICATED )
     #// In order to get the Valve standard allocator memory alignment (16-byte
@@ -46,6 +47,7 @@ if( LINUXALL AND NOT DEDICATED )
             target_link_libraries(${OUTBINNAME} "/usr/lib/libtcmalloc_minimal.so.4.3.0") # use sustem gperftools-2.5 on OS Elbrus
         else()
             target_link_libraries(${OUTBINNAME} tcmalloc_minimal)
+            PutInGameBinDir(tcmalloc_minimal)
         endif()
     else()
         #$ImpLibExternal	"$SRCDIR/thirdparty/gperftools-2.0/.libs/tcmalloc_minimal" [$LINUX32]

@@ -28,6 +28,7 @@ set_target_properties( ${OUTBINNAME} PROPERTIES
         LIBRARY_OUTPUT_DIRECTORY "${OUTBINDIR}"
         RUNTIME_OUTPUT_DIRECTORY "${OUTBINDIR}"
         )
+UseGameBinDir(${OUTBINNAME} "${OUTBINDIR}")
 
 if( NOSKELETONBASE )
     message(STATUS "Not including Skeleton base.")

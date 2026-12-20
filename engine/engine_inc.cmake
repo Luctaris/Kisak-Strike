@@ -457,6 +457,7 @@ target_sources(${OUTBINNAME} PRIVATE "${ESRCDIR}/serializedentity.cpp") #valve h
 if( NOT NO_STEAM )
     message("building with steam_api")
     target_link_libraries(${OUTBINNAME} ${LIBPUBLIC}/libsteam_api.so)
+    CopyToGameBinDir(${LIBPUBLIC}/libsteam_api.so)
 endif()
 
 #Link order actually does matter, so be careful if you cleanup these nasty if's
@@ -497,6 +498,7 @@ endif()
 if( LINUX64 AND NOT DEDICATED )
     if( USE_VALVE_HRTF )
         target_link_libraries(${OUTBINNAME} ${LIBCOMMON}/libphonon3d.so) #link to Blob for proprietary 3d audio.
+        CopyToGameBinDir(${LIBCOMMON}/libphonon3d.so)
         add_definitions(-DUSE_VALVE_HRTF)
         message("Using SteamAudio HRTF blob.\n")
     else()

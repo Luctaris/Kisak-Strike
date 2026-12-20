@@ -35,6 +35,8 @@ endif()
 
 #target_link_libraries(${OUTBINNAME} ${SRCDIR}/thirdparty/RmlUi/build/libRmlCore.so)
 target_link_libraries(${OUTBINNAME} RmlCore RmlDebugger) #thirdparty/RmlUI
+PutInGameBinDir(RmlCore)
+PutInGameBinDir(RmlDebugger)
 
 #target_link_libraries(${OUTBINNAME} ${SRCDIR}/thirdparty/RmlUi/build/libRmlDebugger.so)
 target_link_libraries(${OUTBINNAME} GL tier2_client tier3_client libtogl_client)
