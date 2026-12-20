@@ -1479,6 +1479,10 @@ CHLTVEntityData *FindHLTVDataInSnapshot( CFrameSnapshot * pSnapshot, int iEntInd
 
 void CHLTVServer::EntityPVSCheck( CClientFrame *pFrame )
 {
+	// A delta frame stored while tv_transmitall was still on has no entity positions, so send all of it
+	if ( !pFrame->GetSnapshot()->m_pHLTVEntityData )
+		return;
+
 	byte PVS[PAD_NUMBER( MAX_MAP_CLUSTERS,8 ) / 8];
 	int nPVSSize = (GetCollisionBSPData()->numclusters + 7) / 8;
 
@@ -1486,8 +1490,6 @@ void CHLTVServer::EntityPVSCheck( CClientFrame *pFrame )
 	SV_ResetPVS( PVS, nPVSSize );
 
 	CFrameSnapshot * pSnapshot = pFrame->GetSnapshot();	
-
-	Assert ( pSnapshot->m_pHLTVEntityData != NULL );
 
 	int nDirectorEntity = m_Director->GetPVSEntity();
     	
@@ -1589,6 +1591,13 @@ CFrameSnapshot* CHLTVServer::CloneDeltaSnapshot( const CFrameSnapshot *pCopySnap
 	//note that we do not copy over the valid entities list. We only copy over info for valid entities, so it is already properly collapsed, and we can save memory by ignoring this
 	pNewSnapshot->m_pValidEntities = NULL;
 	pNewSnapshot->m_nValidEntities = 0;
+
+	//EntityPVSCheck needs the entity positions. The expanded frame gets the same valid entities in the same order, so they can be copied as they are
+	if ( !tv_transmitall.GetBool() && pCopySnapshot->m_pHLTVEntityData )
+	{
+		pNewSnapshot->m_pHLTVEntityData = new CHLTVEntityData[ pCopySnapshot->m_nValidEntities ];
+		V_memcpy( pNewSnapshot->m_pHLTVEntityData, pCopySnapshot->m_pHLTVEntityData, pCopySnapshot->m_nValidEntities * sizeof( CHLTVEntityData ) );
+	}
 
 	//we don't need to copy over the events. The HLTV frame will actually copy over all the bits from the frame for the temporary entities, so we do not need to serialize this
 	pNewSnapshot->m_nTempEntities = 0;

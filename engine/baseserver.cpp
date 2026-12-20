@@ -1020,7 +1020,7 @@ bool CBaseServer::ProcessConnectionlessPacket(netpacket_t * packet)
 									}
 
 									// Check if we are running with a special flag and not advertise to Steam
-									if ( !V_strcmp( g_pLaunchOptions->GetFirstSubKey()->GetNextKey()->GetNextKey()->GetString(), "server_is_unavailable" ) )
+									if ( Host_IsServerUnavailable() )
 									{
 										DevMsg( "Rejecting connection request from %s (reservation cookie 0x%llx), server is reserved with reservation cookie 0x%llx "
 											"for %.1f more seconds, running with tag server_is_unavailable\n", ns_address_render( packet->from ).String(), nReservationCookie, m_nReservationCookie, 
@@ -1590,7 +1590,7 @@ void CBaseServer::ReplyChallenge( const ns_address &adr, bf_read &inmsg )
 		return;
 
 	// Check if we are running with a special flag and not advertise to Steam
-	if ( !V_strcmp( g_pLaunchOptions->GetFirstSubKey()->GetNextKey()->GetNextKey()->GetString(), "server_is_unavailable" ) )
+	if ( Host_IsServerUnavailable() )
 	{
 		DevMsg( "Server running with server_is_unavailable, ignoring challenge from %s\n", ns_address_render( adr ).String() );
 		return;
@@ -1891,7 +1891,7 @@ void CBaseServer::ReplyReservationRequest( const ns_address &adr, bf_read &msgIn
 		DevMsg( "Reservation request from %s rejected: server not empty\n", 
 			ns_address_render( adr ).String() );
 	}
-	else if ( !V_strcmp( g_pLaunchOptions->GetFirstSubKey()->GetNextKey()->GetNextKey()->GetString(), "server_is_unavailable" ) )
+	else if ( Host_IsServerUnavailable() )
 	{
 		DevMsg( "Reservation request from %s rejected: server is running with flag server_is_unavailable\n", 
 			ns_address_render( adr ).String() );

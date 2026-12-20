@@ -136,6 +136,9 @@ extern bool			g_bInCommentaryMode;
 extern bool			g_bLowViolence;
 extern KeyValues*	g_pLaunchOptions;
 
+// Was the map started with "server_is_unavailable"?
+bool Host_IsServerUnavailable();
+
 // Returns true if host is not single stepping/pausing through code/
 // FIXME:  Remove from final, retail version of code.
 bool Host_ShouldRun( void );

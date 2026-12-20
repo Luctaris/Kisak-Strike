@@ -1170,8 +1170,7 @@ void CSteam3Server::SendUpdatedServerDetails()
 		return;
 
 	// Check if we are running with a special flag and not advertise to Steam
-	KeyValues* nextNextSubkey = g_pLaunchOptions->GetFirstSubKey()->GetNextKey()->GetNextKey();
-	if ( nextNextSubkey && !V_strcmp( nextNextSubkey->GetString(), "server_is_unavailable" ) )
+	if ( Host_IsServerUnavailable() )
 		return;
 
 	int nHumans;

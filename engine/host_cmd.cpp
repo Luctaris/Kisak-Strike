@@ -446,6 +446,17 @@ void SetLaunchOptions( const CCommand &args )
 	}
 }
 
+bool Host_IsServerUnavailable()
+{
+	// A GOTV relay never ran a map command, so it has no options
+	KeyValues *pOption = g_pLaunchOptions ? g_pLaunchOptions->GetFirstSubKey() : NULL;
+	for ( int i = 0; pOption && i < 2; ++i )
+	{
+		pOption = pOption->GetNextKey();
+	}
+	return pOption && !V_strcmp( pOption->GetString(), "server_is_unavailable" );
+}
+
 /*
 ==================
 Host_Quit_f
