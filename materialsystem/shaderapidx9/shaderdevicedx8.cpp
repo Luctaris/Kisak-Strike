@@ -383,9 +383,8 @@ void CShaderDeviceMgrDx8::CheckVendorDependentShadowMappingSupport( HardwareCaps
 	pCaps->m_bSupportsShadowDepthTextures = true;
 	pCaps->m_bSupportsFetch4 = false;
 	pCaps->m_HighPrecisionShadowDepthTextureFormat = pCaps->m_ShadowDepthTextureFormat;
-	return;
-#endif
-
+#else
+	// Direct3D only: these ask the NVIDIA, ATI and Intel drivers for their own depth formats
 	if ( IsPC() )
 	{
 		bool bToolsMode = IsPlatformWindows() && ( CommandLine()->CheckParm( "-tools" ) != NULL );
@@ -511,6 +510,7 @@ void CShaderDeviceMgrDx8::CheckVendorDependentShadowMappingSupport( HardwareCaps
 	pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_UNKNOWN;
 	pCaps->m_bSupportsShadowDepthTextures = false;
 	pCaps->m_bSupportsFetch4 = false;
+#endif
 }
 
 
@@ -521,14 +521,13 @@ void CShaderDeviceMgrDx8::CheckVendorDependentAlphaToCoverage( HardwareCaps_t *p
 {
 	pCaps->m_bSupportsAlphaToCoverage = false;
 
-	// Bail out on OpenGL
+	// OpenGL always has it. The checks below are Direct3D only.
 #ifdef DX_TO_GL_ABSTRACTION
 	pCaps->m_bSupportsAlphaToCoverage	 = true;
 	pCaps->m_AlphaToCoverageEnableValue	 = TRUE;
 	pCaps->m_AlphaToCoverageDisableValue = FALSE;
 	pCaps->m_AlphaToCoverageState		 = D3DRS_ADAPTIVETESS_Y; // Just match the NVIDIA state hackery
-	return;
-#endif
+#else
 
 #ifdef _X360
 	{
@@ -586,6 +585,7 @@ void CShaderDeviceMgrDx8::CheckVendorDependentAlphaToCoverage( HardwareCaps_t *p
 		pCaps->m_bSupportsAlphaToCoverage = true;
 		return;
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -595,12 +595,12 @@ void CShaderDeviceMgrDx8::CheckVendorDependentAlphaToCoverage( HardwareCaps_t *p
 #define FOURCC_INTZ ((D3DFORMAT)(MAKEFOURCC('I','N','T','Z')))
 void CShaderDeviceMgrDx8::CheckVendorDependentDepthResolveSupport( HardwareCaps_t *pCaps, int nAdapter )
 {
-	// Bail out on OpenGL
+	// RESZ and INTZ are Direct3D driver tricks; OpenGL never has them and copies
+	// the depth buffer with GL_EXT_framebuffer_blit instead
 #ifdef DX_TO_GL_ABSTRACTION
 	pCaps->m_bSupportsRESZ = false;
 	pCaps->m_bSupportsINTZ = false;
-#endif
-
+#else
 	HRESULT hr;
 	hr = m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8,//D3DFMT_D24S8,
 									D3DUSAGE_RENDERTARGET, D3DRTYPE_SURFACE,
@@ -613,6 +613,7 @@ void CShaderDeviceMgrDx8::CheckVendorDependentDepthResolveSupport( HardwareCaps_
 									FOURCC_INTZ );
 	pCaps->m_bSupportsINTZ = (hr == D3D_OK);
 	Msg( "INTZ %sSUPPORTED!\n", pCaps->m_bSupportsINTZ ? "" : "NOT " );
+#endif
 }
 
 ConVar mat_hdr_level( "mat_hdr_level", "2" );
