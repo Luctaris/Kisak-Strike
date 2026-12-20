@@ -662,7 +662,29 @@ void ClientModeShared::GraphPageChanged()
 //-----------------------------------------------------------------------------
 int ClientModeShared::HandleSpectatorKeyInput( int down, ButtonCode_t keynum, const char *pszCurrentBinding )
 {
-	/* Removed for partner depot */
+	// The server needs the keys itself to skip the freeze cam
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !down || !pszCurrentBinding || !pPlayer || pPlayer->GetObserverMode() <= OBS_MODE_FREEZECAM )
+		return 1;
+
+	if ( ContainsBinding( pszCurrentBinding, "+attack" ) )
+	{
+		engine->ClientCmd( "spec_next" );
+		return 0;
+	}
+
+	if ( ContainsBinding( pszCurrentBinding, "+attack2" ) )
+	{
+		engine->ClientCmd( "spec_prev" );
+		return 0;
+	}
+
+	if ( ContainsBinding( pszCurrentBinding, "+jump" ) )
+	{
+		engine->ClientCmd( "spec_mode" );
+		return 0;
+	}
+
 	return 1;
 }
 

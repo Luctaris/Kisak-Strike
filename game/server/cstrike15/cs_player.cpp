@@ -9168,14 +9168,18 @@ bool CCSPlayer::ClientCommand( const CCommand &args )
 		*/
 		return true;
 	}
-	else if ( FStrEq( pcmd, "spec_next" ) || FStrEq( pcmd, "spec_prev" ) || FStrEq( pcmd, "spec_grenade" ) || FStrEq( pcmd, "spec_scoreboard" ) )
+	else if ( FStrEq( pcmd, "spec_next" ) || FStrEq( pcmd, "spec_prev" ) || FStrEq( pcmd, "spec_mode" ) || FStrEq( pcmd, "spec_player" ) ||
+			  FStrEq( pcmd, "spec_grenade" ) || FStrEq( pcmd, "spec_scoreboard" ) )
 	{
 		if ( GetTeamNumber() == TEAM_SPECTATOR )
 		{
 			// Showing the scoreboard should ensure a spectating player doesn't go AFK
 			m_flLastAction = gpGlobals->curtime;
 		}
-		return true; // we handled this command, don't spam console
+
+		// the base class does the switching; it doesn't know the other two
+		if ( FStrEq( pcmd, "spec_grenade" ) || FStrEq( pcmd, "spec_scoreboard" ) )
+			return true; // we handled this command, don't spam console
 	}
 	else if ( FStrEq( pcmd, "endmatch_votenextmap" ) )
 	{
