@@ -630,6 +630,10 @@ static SurfaceHandle_t FASTCALL FindIntersectionSurfaceAtLeaf( mleaf_t *pLeaf,
 	// Adds displacements in the leaf to a list of displacements to test at the end
 	AddDisplacementsInLeafToTestList( pLeaf, state );
 
+	// A face may sit on the edge of the leaf, where rounding can leave the leaf's
+	// part of the ray a little short of it: allow a hundredth of a unit either way
+	float flEdge = 0.01f / MAX( state.m_Ray.m_Delta.Length(), 1.0f );
+
 	// Add non-displacement surfaces
 	// Since there's no BSP tree here, we gotta test *all* surfaces! (blech)
 	SurfaceHandle_t *pHandle = &host_state.worldbrush->marksurfaces[pLeaf->firstmarksurface];
@@ -651,28 +655,19 @@ static SurfaceHandle_t FASTCALL FindIntersectionSurfaceAtLeaf( mleaf_t *pLeaf,
 
 		cplane_t* pPlane = &MSurf_Plane( surfID );
 
-		// Backface cull...
-		if (DotProduct( pPlane->normal, state.m_Ray.m_Delta ) > 0.f)
-			continue;
-
-		float startDotN = DotProduct( state.m_Ray.m_Start, pPlane->normal );
+		// Backface cull, and faces the ray runs along
 		float deltaDotN = DotProduct( state.m_Ray.m_Delta, pPlane->normal );
-
-		float front = startDotN + start * deltaDotN - pPlane->dist;
-		float back = startDotN + end * deltaDotN - pPlane->dist;
-		
-		int side = front < 0.f;
-
-		// Blow it off if it doesn't split the plane...
-		if ( (back < 0.f) == side )
+		if ( deltaDotN >= 0.f )
 			continue;
 
-		// Don't test a surface that is farther away from the closest found intersection
-		float frac = front / (front-back);
-		if (frac >= state.m_HitFrac)
+		// Where along the whole ray it meets the face's plane: in this leaf's part
+		// of the ray, and closer than the closest intersection found so far.
+		// (This used to compare the fraction of the leaf's part of the ray with the
+		// closest intersection's fraction of the whole ray.)
+		float startDotN = DotProduct( state.m_Ray.m_Start, pPlane->normal );
+		float mid = ( pPlane->dist - startDotN ) / deltaDotN;
+		if ( mid < start - flEdge || mid > end + flEdge || mid >= state.m_HitFrac )
 			continue;
-
-		float mid = start * (1.0f - frac) + end * frac;
 
 		// Check this surface to see if there's an intersection
 		if (FindIntersectionAtSurface( surfID, mid, c, state ))
