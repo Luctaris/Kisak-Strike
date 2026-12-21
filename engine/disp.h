@@ -183,6 +183,9 @@ public:
 	void		SpecifyWalkableDynamicMesh( void );
 	void		SpecifyBuildableDynamicMesh( void );
 
+	// Draw again with the material and own lightmap page, under a debug overlay.
+	void		DrawWithOwnLightmap( class IMatRenderContext *pRenderContext, CGroupMesh *pGroup );
+
 	// Clear all active verts except the corner verts.
 	void		InitializeActiveVerts();
 	

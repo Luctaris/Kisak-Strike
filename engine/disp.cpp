@@ -552,6 +552,33 @@ bool DispInfoRenderDebugModes()
 	return false;
 }
 
+//-----------------------------------------------------------------------------
+// Draws the displacement again with its material, for the debug modes that draw
+// on top of it. It binds the displacement's own lightmap page, like normal
+// drawing does: otherwise it is lit by the page of whatever was drawn last,
+// which changes as the view moves, so the lighting flickers.
+//-----------------------------------------------------------------------------
+void CDispInfo::DrawWithOwnLightmap( IMatRenderContext *pRenderContext, CGroupMesh *pGroup )
+{
+	IMaterial *pMaterial = MSurf_TexInfo( m_ParentSurfID )->material;
+	pRenderContext->Bind( pMaterial );
+
+	if ( g_pMaterialSystemConfig->nFullbright != 1 )
+	{
+		pRenderContext->BindLightmapPage( pGroup->m_pGroup->m_LightmapPageID );
+	}
+	else if ( pMaterial->GetPropertyFlag( MATERIAL_PROPERTY_NEEDS_BUMPED_LIGHTMAPS ) )
+	{
+		pRenderContext->BindLightmapPage( MATERIAL_SYSTEM_LIGHTMAP_PAGE_WHITE_BUMP );
+	}
+	else
+	{
+		pRenderContext->BindLightmapPage( MATERIAL_SYSTEM_LIGHTMAP_PAGE_WHITE );
+	}
+
+	pGroup->m_pMesh->Draw( m_iIndexOffset, m_nIndices );
+}
+
 bool CDispInfo::Render( CGroupMesh *pGroup, bool bAllowDebugModes )
 {
 #ifndef DEDICATED
@@ -584,19 +611,17 @@ bool CDispInfo::Render( CGroupMesh *pGroup, bool bAllowDebugModes )
 		
 		if( mat_luxels.GetInt() )
 		{
-			pRenderContext->Bind( MSurf_TexInfo( m_ParentSurfID )->material );
-			//SpecifyDynamicMesh();
+			DrawWithOwnLightmap( pRenderContext, pGroup );
 
-			pGroup->m_pMesh->Draw( m_iIndexOffset, m_nIndices );
-
+			// The luxel grid is sized from the bound page
 			pRenderContext->Bind( g_materialDebugLuxels );
+			pRenderContext->BindLightmapPage( pGroup->m_pGroup->m_LightmapPageID );
 			SpecifyDynamicMesh();
 		}
 
 		if ( r_DispWalkable.GetInt() || r_DispBuildable.GetInt() )
 		{
-			pRenderContext->Bind( MSurf_TexInfo( m_ParentSurfID )->material );
-			pGroup->m_pMesh->Draw( m_iIndexOffset, m_nIndices );
+			DrawWithOwnLightmap( pRenderContext, pGroup );
 
 			if ( r_DispWalkable.GetInt() )
 				SpecifyWalkableDynamicMesh();
