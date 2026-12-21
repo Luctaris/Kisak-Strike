@@ -1804,6 +1804,8 @@ static void ComputeDebugSettings( void )
 	g_ShaderDebug.bumpBasis = mat_bumpbasis.GetBool();
 	g_ShaderDebug.surfaceid = mat_surfaceid.GetInt();
 	g_ShaderDebug.surfacematerials = mat_surfacemat.GetBool();
+	// r_DispWalkable is only drawn by the displacement debug code
+	g_ShaderDebug.displacements = r_DispWalkable.GetBool();
 	g_ShaderDebug.TestAnyDebug();
 }
 

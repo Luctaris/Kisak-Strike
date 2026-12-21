@@ -181,7 +181,10 @@ public:
 	// Pass all the mesh data in to the material system.
 	void		SpecifyDynamicMesh();
 	void		SpecifyWalkableDynamicMesh( void );
-	void		SpecifyBuildableDynamicMesh( void );
+
+	// Fill in m_pWalkIndices from the drawn triangles.
+	void		BuildWalkIndices();
+	bool		IsAllWalkable( int rx, int ry, int ax, int ay, int bx, int by ) const;
 
 	// Draw again with the material and own lightmap page, under a debug overlay.
 	void		DrawWithOwnLightmap( class IMatRenderContext *pRenderContext, CGroupMesh *pGroup );
@@ -316,12 +319,11 @@ public:
 	// lightmap sample positions start.
 	int				m_iLightmapSamplePositionStart;
 	
-	// The current triangulation for visualizing tag data.
+	// The map's walkable flag for each full-detail triangle, and the drawn
+	// triangles that are walkable, for r_DispWalkable.
+	CBitVec<MAX_DISPTRIS>	m_WalkableTris;
 	int				m_nWalkIndexCount;
 	unsigned short  *m_pWalkIndices;
-
-	int				m_nBuildIndexCount;
-	unsigned short  *m_pBuildIndices;
 
 	// This here's a bunch of per-node information
 	DispNodeInfo_t	*m_pNodeInfo;

@@ -239,7 +239,6 @@ extern CUtlVector<CDispGroup*>		g_DispGroups;
 
 // CVars.
 extern ConVar				r_DispWalkable;
-extern ConVar				r_DispBuildable;
 
 // If this is true, then no backface removal is done.
 extern bool					g_bDispOrthoRender;

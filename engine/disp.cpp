@@ -392,6 +392,81 @@ void CDispInfo::TesselateDisplacement()
 
 	helper.m_IndexMesh.EndModify();
 	m_nIndices = helper.m_nIndices;
+
+	BuildWalkIndices();
+}
+
+
+//-----------------------------------------------------------------------------
+// List the drawn triangles that are walkable, for r_DispWalkable. Drawing the
+// full-detail triangles instead makes them fight with the displacement where it
+// leaves out vertices to fit a coarser neighbor, as they don't line up there.
+//-----------------------------------------------------------------------------
+void CDispInfo::BuildWalkIndices()
+{
+	delete[] m_pWalkIndices;
+	m_pWalkIndices = new unsigned short[m_nIndices];
+	m_nWalkIndexCount = 0;
+
+	int nSide = GetSideLength();
+	for ( int iIndex = 0; iIndex < m_nIndices; iIndex += 3 )
+	{
+		int iVert[3], x[3], y[3];
+		for ( int i = 0; i < 3; i++ )
+		{
+			iVert[i] = m_Indices[iIndex + i] - m_iVertOffset;
+			x[i] = iVert[i] % nSide;
+			y[i] = iVert[i] / nSide;
+		}
+
+		// Start from the corner with the right angle, between two equal sides.
+		for ( int r = 0; r < 3; r++ )
+		{
+			int a = ( r + 1 ) % 3, b = ( r + 2 ) % 3;
+			int ax = x[a] - x[r], ay = y[a] - y[r], bx = x[b] - x[r], by = y[b] - y[r];
+			if ( ax * bx + ay * by != 0 || ax * ax + ay * ay != bx * bx + by * by )
+				continue;
+
+			if ( IsAllWalkable( x[r], y[r], x[a], y[a], x[b], y[b] ) )
+			{
+				for ( int i = 0; i < 3; i++ )
+				{
+					m_pWalkIndices[m_nWalkIndexCount++] = iVert[i];
+				}
+			}
+			break;
+		}
+	}
+}
+
+
+//-----------------------------------------------------------------------------
+// Whether the map flags all the full-detail triangles under a drawn triangle as
+// walkable. The drawn triangles have a right angle at (rx,ry) between two equal
+// sides, with corners on the vertex grid. A cut from the right angle to the
+// middle of the long side makes two smaller ones of the same shape, down to the
+// full-detail triangles.
+//-----------------------------------------------------------------------------
+bool CDispInfo::IsAllWalkable( int rx, int ry, int ax, int ay, int bx, int by ) const
+{
+	int nSideSqr = Square( ax - rx ) + Square( ay - ry );
+	if ( nSideSqr == 1 )
+	{
+		// A full-detail triangle. There are two to a grid square, and the one with
+		// its right angle on the left comes first (see BuildTriTLtoBR and
+		// BuildTriBLtoTR in builddisp.cpp).
+		int x = MIN( ax, bx ), y = MIN( ay, by );
+		return m_WalkableTris.IsBitSet( 2 * ( y * ( GetSideLength() - 1 ) + x ) + ( rx - x ) );
+	}
+
+	if ( nSideSqr == 0 || ( ( ax + bx ) & 1 ) || ( ( ay + by ) & 1 ) )
+	{
+		Assert( !"IsAllWalkable: not a triangle the tesselation makes" );
+		return false;
+	}
+
+	int mx = ( ax + bx ) / 2, my = ( ay + by ) / 2;
+	return IsAllWalkable( mx, my, rx, ry, ax, ay ) && IsAllWalkable( mx, my, bx, by, rx, ry );
 }
 
 
@@ -465,40 +540,6 @@ void CDispInfo::SpecifyWalkableDynamicMesh( void )
 	builder.End( false, true );
 }
 
-//-----------------------------------------------------------------------------
-//-----------------------------------------------------------------------------
-void CDispInfo::SpecifyBuildableDynamicMesh( void )
-{
-	// Specify the vertices and indices.
-	CMatRenderContextPtr pRenderContext( materials );
-
-#ifdef DEDICATED
-	IMesh *pMesh = pRenderContext->GetDynamicMesh( false, NULL, NULL, NULL );
-#else
-	g_materialTranslucentSingleColor->ColorModulate( 0.0f, 1.0f, 1.0f );
-	g_materialTranslucentSingleColor->AlphaModulate( 0.33f );
-	IMesh *pMesh = pRenderContext->GetDynamicMesh( false, NULL, NULL, g_materialTranslucentSingleColor );
-#endif
-	CMeshBuilder builder;
-	builder.Begin( pMesh, MATERIAL_TRIANGLES, NumVerts(), m_nBuildIndexCount );
-
-		int nVerts = NumVerts();
-		for( int iVert=0; iVert < nVerts; iVert++ )
-		{
-			builder.Position3fv( m_Verts[iVert].m_vPos.Base() );
-			builder.AdvanceVertex();
-		}
-
-		for( int iIndex=0; iIndex < m_nBuildIndexCount; iIndex++ )
-		{
-			builder.Index( m_pBuildIndices[iIndex] );
-			builder.AdvanceIndex();
-		}
-
-	builder.End( false, true );
-}
-
-
 void CDispInfo::InitializeActiveVerts()
 {
 	// Mark the corners vertices and root node by default..
@@ -541,8 +582,7 @@ extern ConVar mat_surfacemat;
 
 bool DispInfoRenderDebugModes()
 {
-	if( ShouldDrawInWireFrameMode() || mat_luxels.GetInt() || r_DispWalkable.GetInt() || 
-		r_DispBuildable.GetInt() 
+	if( ShouldDrawInWireFrameMode() || mat_luxels.GetInt() || r_DispWalkable.GetInt()
 #if !defined( DEDICATED )
 		|| mat_surfaceid.GetInt() || mat_surfacemat.GetInt()
 #endif // DEDICATED
@@ -619,15 +659,10 @@ bool CDispInfo::Render( CGroupMesh *pGroup, bool bAllowDebugModes )
 			SpecifyDynamicMesh();
 		}
 
-		if ( r_DispWalkable.GetInt() || r_DispBuildable.GetInt() )
+		if ( r_DispWalkable.GetInt() )
 		{
 			DrawWithOwnLightmap( pRenderContext, pGroup );
-
-			if ( r_DispWalkable.GetInt() )
-				SpecifyWalkableDynamicMesh();
-
-			if ( r_DispBuildable.GetInt() )
-				SpecifyBuildableDynamicMesh();
+			SpecifyWalkableDynamicMesh();
 		}
 
 #if !defined( DEDICATED )

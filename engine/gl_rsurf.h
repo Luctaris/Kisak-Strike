@@ -246,12 +246,13 @@ struct CShaderDebug
 	bool		luxels;
 	bool		bumpBasis;
 	bool		surfacematerials;
+	bool		displacements;	// a debug mode only for displacements, like r_DispWalkable
 	bool		anydebug;
 	int			surfaceid;
 
 	void TestAnyDebug()
 	{
-		anydebug = wireframe || normals || luxels || bumpBasis || ( surfaceid != 0 ) || surfacematerials;
+		anydebug = wireframe || normals || luxels || bumpBasis || ( surfaceid != 0 ) || surfacematerials || displacements;
 	}
 };
 

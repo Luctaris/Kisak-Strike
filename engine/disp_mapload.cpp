@@ -823,6 +823,9 @@ CDispInfo::CDispInfo()
 
 	m_pMesh = NULL;
 
+	m_nWalkIndexCount = 0;
+	m_pWalkIndices = NULL;
+
 	m_Tag = NULL;
 	m_pDispArray = NULL;
 
@@ -843,7 +846,6 @@ CDispInfo::~CDispInfo()
 		delete[] m_pNodeInfo;
 
 	delete[] m_pWalkIndices;
-	delete[] m_pBuildIndices;
 
 	--g_ConstructorChecker.m_nConstructedObjects;
 
@@ -947,63 +949,19 @@ int CDispInfo::NumLightMaps()
 }
 
 //-----------------------------------------------------------------------------
-// Purpose:
-// NOTE: You cannot use the builddisp.cpp IsTriWalkable, IsTriBuildable functions
+// Purpose: Keep the map's walkable flags, for r_DispWalkable.
+// NOTE: You cannot use the builddisp.cpp IsTriWalkable function
 //       because the flags are different having been collapsed in vbsp 
 //-----------------------------------------------------------------------------
 void BuildTagData( CCoreDispInfo *pCoreDisp, CDispInfo *pDisp )
 {
-	int nWalkTest = 0;
-	int nBuildTest = 0;
-	int iTri;
-	for ( iTri = 0; iTri < pCoreDisp->GetTriCount(); ++iTri )
+	pDisp->m_WalkableTris.ClearAll();
+	for ( int iTri = 0; iTri < pCoreDisp->GetTriCount(); ++iTri )
 	{
 		if ( pCoreDisp->IsTriTag( iTri, DISPTRI_TAG_WALKABLE ) )
 		{
-			nWalkTest++;
-		}
-
-		if ( pCoreDisp->IsTriTag( iTri, DISPTRI_TAG_BUILDABLE ) )
-		{
-			nBuildTest++;
+			pDisp->m_WalkableTris.Set( iTri );
 		}
 	}
-
-	nWalkTest *= 3;
-	nBuildTest *= 3;
-
-	pDisp->m_pWalkIndices = new unsigned short[nWalkTest];
-	pDisp->m_pBuildIndices = new unsigned short[nBuildTest];
-
-	int nWalkCount = 0;
-	int nBuildCount = 0;
-	for ( iTri = 0; iTri < pCoreDisp->GetTriCount(); ++iTri )
-	{
-		if ( pCoreDisp->IsTriTag( iTri, DISPTRI_TAG_WALKABLE ) )
-		{
-			pCoreDisp->GetTriIndices( iTri, 
-								      pDisp->m_pWalkIndices[nWalkCount],
-									  pDisp->m_pWalkIndices[nWalkCount+1],
-									  pDisp->m_pWalkIndices[nWalkCount+2] );
-
-			nWalkCount += 3;
-		}
-
-		if ( pCoreDisp->IsTriTag( iTri, DISPTRI_TAG_BUILDABLE ) )
-		{
-			pCoreDisp->GetTriIndices( iTri, 
-								      pDisp->m_pBuildIndices[nBuildCount],
-									  pDisp->m_pBuildIndices[nBuildCount+1],
-									  pDisp->m_pBuildIndices[nBuildCount+2] );
-
-			nBuildCount += 3;
-		}
-	}
-
-	Assert( nWalkCount == nWalkTest );
-	Assert( nBuildCount == nBuildTest );
-
-	pDisp->m_nWalkIndexCount = nWalkCount;
-	pDisp->m_nBuildIndexCount = nBuildCount;
 }
 
