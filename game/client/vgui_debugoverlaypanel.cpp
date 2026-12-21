@@ -114,6 +114,11 @@ bool CDebugOverlay::ShouldDraw( void )
 //-----------------------------------------------------------------------------
 void CDebugOverlay::Paint()
 {
+	// Throw away dead text before painting, not after. Text added with no duration
+	// lives until the next tick, and the server adds its replacement during that tick:
+	// painting first drew the old copy on top of the new one for a frame, every tick.
+	debugoverlay->ClearDeadOverlays();
+
 	OverlayText_t* pCurrText = debugoverlay->GetFirst();
 	while ( pCurrText ) 
 	{
@@ -149,8 +154,6 @@ void CDebugOverlay::Paint()
 		}
 		pCurrText = debugoverlay->GetNext( pCurrText );
 	}
-
-	debugoverlay->ClearDeadOverlays();
 }
 
 class CDebugOverlayPanel : public IDebugOverlayPanel
