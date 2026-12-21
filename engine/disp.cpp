@@ -584,7 +584,7 @@ bool DispInfoRenderDebugModes()
 {
 	if( ShouldDrawInWireFrameMode() || mat_luxels.GetInt() || r_DispWalkable.GetInt()
 #if !defined( DEDICATED )
-		|| mat_surfaceid.GetInt() || mat_surfacemat.GetInt()
+		|| mat_surfaceid.GetInt() || mat_surfacemat.GetInt() || ( g_ShaderDebug.lightmapPage >= 0 )
 #endif // DEDICATED
 		)
 		return true;
@@ -663,6 +663,13 @@ bool CDispInfo::Render( CGroupMesh *pGroup, bool bAllowDebugModes )
 		{
 			DrawWithOwnLightmap( pRenderContext, pGroup );
 			SpecifyWalkableDynamicMesh();
+		}
+
+		// Flash it if its lightmap is on the page mat_showlightmappage shows
+		if ( g_ShaderDebug.lightmapPage >= 0 && pGroup->m_pGroup->m_LightmapPageID == g_ShaderDebug.lightmapPage )
+		{
+			Shader_BindLightmapPageFlash( pRenderContext, false );
+			SpecifyDynamicMesh();
 		}
 
 #if !defined( DEDICATED )

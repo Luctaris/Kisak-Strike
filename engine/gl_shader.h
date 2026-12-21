@@ -35,6 +35,7 @@ extern	IMaterial*	g_materialEmpty;
 extern	IMaterial*	g_materialWireframe;
 
 extern	IMaterial*	g_materialTranslucentSingleColor;
+extern	IMaterial*	g_materialTranslucentSingleColorIgnoreZ;
 extern	IMaterial*	g_materialTranslucentVertexColor;
 
 extern	IMaterial*	g_materialWorldWireframe;

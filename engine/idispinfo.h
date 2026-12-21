@@ -130,6 +130,9 @@ void			DispInfo_RenderListWorld( class IMatRenderContext *pRenderContext, int nS
 void			DispInfo_RenderListDecalsAndOverlays( class IMatRenderContext *pRenderContext, int nSortGroup, SurfaceHandle_t *pList, int listCount, bool bOrtho, unsigned long flags );
 void			DispInfo_RenderListDebug( IMatRenderContext *pRenderContext, SurfaceHandle_t *pList, int listCount );
 
+// Draws every displacement in the map whose lightmap is on the page, with the bound material
+void			DispInfo_DrawLightmapPage( int nLightmapPage );
+
 // This should be called from Map_LoadDisplacements (while the map file is open).
 // It loads the displacement data from the file and prepares the displacements for rendering.
 //

@@ -17,6 +17,11 @@
 #include "foundryhelpers_client.h"
 #include "c_env_cascade_light.h"
 #include "materialsystem/icustommaterialmanager.h"
+#include <vgui/IScheme.h>
+#include <vgui/ISurface.h>
+#include <vgui/IVGui.h>
+#include <vgui_controls/Panel.h>
+#include "VGuiMatSurface/IMatSystemSurface.h"
 
 #ifdef PORTAL
 //#include "C_Portal_Player.h"
@@ -86,6 +91,91 @@ public:
 
 
 };
+
+// The page mat_showlightmappage asks for, if the map has it
+static bool GetShownLightmapPage( int &nPage, int &nPages )
+{
+	nPage = mat_showlightmappage.GetInt();
+	nPages = materials->GetNumLightmapPages();
+	return nPage >= 0 && nPage < nPages;
+}
+
+//-----------------------------------------------------------------------------
+// The page number and the last page number, under the page mat_showlightmappage
+// shows. A panel draws them once per frame. Debug overlay text would flicker:
+// added every frame, each copy lasts until the next tick, so the copies pile up.
+//-----------------------------------------------------------------------------
+class CLightmapPageLabel : public vgui::Panel
+{
+	typedef vgui::Panel BaseClass;
+
+public:
+	explicit CLightmapPageLabel( vgui::VPANEL parent ) : BaseClass( NULL, "CLightmapPageLabel" )
+	{
+		m_hFont = vgui::INVALID_FONT;
+		SetParent( parent );
+		SetVisible( false );
+		SetPaintBackgroundEnabled( false );
+		SetKeyBoardInputEnabled( false );
+		SetMouseInputEnabled( false );
+		SetScheme( "ClientScheme" );
+		vgui::ivgui()->AddTickSignal( GetVPanel(), 250 );
+	}
+
+	virtual void ApplySchemeSettings( vgui::IScheme *pScheme )
+	{
+		BaseClass::ApplySchemeSettings( pScheme );
+
+		// The font of debug overlay text
+		m_hFont = pScheme->GetFont( "DebugOverlay" );
+
+		int w, h;
+		vgui::surface()->GetScreenSize( w, h );
+		SetBounds( 0, 0, w, h );
+	}
+
+	virtual void OnTick()
+	{
+		int nPage, nPages;
+		bool bVisible = GetShownLightmapPage( nPage, nPages );
+		if ( IsVisible() != bVisible )
+		{
+			SetVisible( bVisible );
+		}
+	}
+
+	virtual void Paint()
+	{
+		int nPage, nPages;
+		if ( !GetShownLightmapPage( nPage, nPages ) )
+			return;
+
+		// The page is drawn at its size in pixels, in the top left corner of the view
+		int nPageWidth, nPageHeight;
+		materials->GetLightmapPageSize( nPage, &nPageWidth, &nPageHeight );
+		g_pMatSystemSurface->DrawColoredText( m_hFont, 4, nPageHeight + 4, 255, 255, 255, 255, "%d/%d", nPage, nPages - 1 );
+	}
+
+private:
+	vgui::HFont m_hFont;
+};
+
+static CLightmapPageLabel *s_pLightmapPageLabel = NULL;
+
+void LightmapPageLabel_Create( vgui::VPANEL parent )
+{
+	s_pLightmapPageLabel = new CLightmapPageLabel( parent );
+}
+
+void LightmapPageLabel_Destroy()
+{
+	if ( s_pLightmapPageLabel )
+	{
+		s_pLightmapPageLabel->SetParent( (vgui::Panel *)NULL );
+		delete s_pLightmapPageLabel;
+		s_pLightmapPageLabel = NULL;
+	}
+}
 
 
 //-----------------------------------------------------------------------------
@@ -665,8 +755,9 @@ void CDebugViewRender::Draw2DDebuggingInfo( const CViewSetup &view )
 		}
 	}
 
-	// Draw debugging lightmaps
-	if ( mat_showlightmappage.GetInt() != -1 )
+	// Draw debugging lightmaps (CLightmapPageLabel draws the page number under them)
+	int nLightmapPage, nLightmapPages;
+	if ( GetShownLightmapPage( nLightmapPage, nLightmapPages ) )
 	{
 		CLightmapDebugView clientView( assert_cast<CViewRender *>( ::view ) );
 		clientView.Setup( view );

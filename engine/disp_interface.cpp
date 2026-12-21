@@ -1383,6 +1383,25 @@ void DispInfo_RenderListDebug( IMatRenderContext *pRenderContext, SurfaceHandle_
 }
 
 //-----------------------------------------------------------------------------
+// Draws every displacement in the map whose lightmap is on the page, with the
+// bound material, whether it is in view or not
+//-----------------------------------------------------------------------------
+void DispInfo_DrawLightmapPage( int nLightmapPage )
+{
+#ifndef DEDICATED
+	worldbrushdata_t *pBrushData = host_state.worldbrush;
+	for ( int i = 0; i < pBrushData->numDispInfos; i++ )
+	{
+		CDispInfo *pDisp = static_cast<CDispInfo*>( DispInfo_IndexArray( pBrushData->hDispInfos, i ) );
+		if ( pDisp->m_pMesh && pDisp->m_pMesh->m_pGroup->m_LightmapPageID == nLightmapPage )
+		{
+			pDisp->SpecifyDynamicMesh();
+		}
+	}
+#endif
+}
+
+//-----------------------------------------------------------------------------
 // Renders all displacements in sorted order 
 //-----------------------------------------------------------------------------
 void DispInfo_RenderListWorld( IMatRenderContext *pRenderContext, int nSortGroup, SurfaceHandle_t *pList, int listCount, bool bOrtho, unsigned long flags, int DepthMode )

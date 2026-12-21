@@ -87,6 +87,8 @@ void R_SetupSkyTexture( model_t *pWorld );
 
 void Shader_DrawLightmapPageChains( IWorldRenderList *pRenderList, int pageId );
 void Shader_DrawLightmapPageSurface( SurfaceHandle_t surfID, float red, float green, float blue );
+void Shader_BindLightmapPageFlash( IMatRenderContext *pRenderContext, bool bThroughWalls );
+void Shader_DrawLightmapPageFlashThroughWalls();
 void Shader_DrawTranslucentSurfaces( IMatRenderContext *pRenderContext, IWorldRenderList *pRenderList, int *pSortList, int sortCount, unsigned long flags );
 bool Shader_LeafContainsTranslucentSurfaces( IWorldRenderList *pRenderList, int sortIndex, unsigned long flags );
 void R_DrawTopView( bool enable );
@@ -249,10 +251,18 @@ struct CShaderDebug
 	bool		displacements;	// a debug mode only for displacements, like r_DispWalkable
 	bool		anydebug;
 	int			surfaceid;
+	int			lightmapPage;	// the page mat_showlightmappage shows while its surfaces flash, or -1
+
+	CShaderDebug()
+	{
+		wireframe = normals = luxels = bumpBasis = surfacematerials = displacements = anydebug = false;
+		surfaceid = 0;
+		lightmapPage = -1;
+	}
 
 	void TestAnyDebug()
 	{
-		anydebug = wireframe || normals || luxels || bumpBasis || ( surfaceid != 0 ) || surfacematerials || displacements;
+		anydebug = wireframe || normals || luxels || bumpBasis || ( surfaceid != 0 ) || surfacematerials || displacements || ( lightmapPage >= 0 );
 	}
 };
 

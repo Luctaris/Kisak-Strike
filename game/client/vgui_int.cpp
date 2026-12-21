@@ -38,6 +38,8 @@ using namespace vgui;
 void MP3Player_Create( vgui::VPANEL parent );
 void MP3Player_Destroy();
 #endif
+void LightmapPageLabel_Create( vgui::VPANEL parent );
+void LightmapPageLabel_Destroy();
 
 #include <vgui/IInputInternal.h>
 vgui::IInputInternal *g_InputInternal = NULL;
@@ -468,6 +470,7 @@ void VGui_CreateGlobalPanels( void )
 #endif
 	netgraphpanel->Create( toolParent );
 	debugoverlaypanel->Create( gameToolParent );
+	LightmapPageLabel_Create( gameToolParent );
 
 #ifndef _GAMECONSOLE
 	// Create mp3 player off of tool parent panel
@@ -493,6 +496,7 @@ void VGui_Shutdown()
 #endif
 
 	netgraphpanel->Destroy();
+	LightmapPageLabel_Destroy();
 	debugoverlaypanel->Destroy();
 #if defined( TRACK_BLOCKING_IO )
 	iopanel->Destroy();

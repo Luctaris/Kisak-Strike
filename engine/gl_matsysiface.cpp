@@ -48,6 +48,7 @@ extern ConVar developer;
 
 IMaterial*	g_materialWireframe;
 IMaterial*	g_materialTranslucentSingleColor;
+IMaterial*	g_materialTranslucentSingleColorIgnoreZ;
 IMaterial*	g_materialTranslucentVertexColor;
 IMaterial*	g_materialWorldWireframe;
 IMaterial*	g_materialWorldWireframeZBuffer;

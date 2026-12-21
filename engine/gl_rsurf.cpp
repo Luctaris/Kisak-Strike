@@ -1791,6 +1791,98 @@ CShaderDebug g_ShaderDebug;
 ConVar mat_surfaceid("mat_surfaceid", "0", FCVAR_CHEAT);
 ConVar mat_surfacemat("mat_surfacemat", "0", FCVAR_CHEAT);
 
+// How strongly the surfaces on the page mat_showlightmappage shows are tinted
+static float s_flLightmapPageFlashAlpha;
+
+//-----------------------------------------------------------------------------
+// The lightmap page mat_showlightmappage shows, while its surfaces flash, or -1.
+// Each flash fades in and out over 1.5 seconds, then the surfaces show untinted
+// for 1 second.
+//-----------------------------------------------------------------------------
+static int GetFlashingLightmapPage()
+{
+	// The client owns the cvar. It exists by the time anything is drawn.
+	static ConVarRef mat_showlightmappage( "mat_showlightmappage", true );
+	if ( !mat_showlightmappage.IsValid() )
+		return -1;
+
+	int nPage = mat_showlightmappage.GetInt();
+	if ( nPage < 0 || nPage >= materials->GetNumLightmapPages() )
+		return -1;
+
+	const double flFlashTime = 1.5, flGapTime = 1.0;
+	double flTime = fmod( Plat_FloatTime(), flFlashTime + flGapTime );
+	if ( flTime >= flFlashTime )
+		return -1;
+
+	s_flLightmapPageFlashAlpha = 0.25f - 0.25f * cos( flTime / flFlashTime * 2.0 * M_PI );
+	return nPage;
+}
+
+//-----------------------------------------------------------------------------
+// Binds the material that flashes the surfaces on the shown lightmap page.
+// Displacements use it too. Through walls, the flash is fainter, so the
+// surfaces in view stand out.
+//-----------------------------------------------------------------------------
+void Shader_BindLightmapPageFlash( IMatRenderContext *pRenderContext, bool bThroughWalls )
+{
+	IMaterial *pMaterial = bThroughWalls ? g_materialTranslucentSingleColorIgnoreZ : g_materialTranslucentSingleColor;
+	pMaterial->ColorModulate( 0.0f, 1.0f, 0.0f );
+	pMaterial->AlphaModulate( bThroughWalls ? 0.5f * s_flLightmapPageFlashAlpha : s_flLightmapPageFlashAlpha );
+	pRenderContext->Bind( pMaterial );
+}
+
+//-----------------------------------------------------------------------------
+// Flashes the surfaces whose lightmaps are on the shown lightmap page
+//-----------------------------------------------------------------------------
+static void Shader_DrawLightmapPageFlash( IMatRenderContext *pRenderContext, SurfaceHandle_t *pList, int listCount )
+{
+	bool bBound = false;
+	for ( int i = 0; i < listCount; i++ )
+	{
+		SurfaceHandle_t surfID = pList[i];
+
+		// A displacement's base face has its lightmap page, but isn't drawn
+		if ( SurfaceHasDispInfo( surfID ) ||
+			 materialSortInfoArray[MSurf_MaterialSortID( surfID )].lightmapPageID != g_ShaderDebug.lightmapPage )
+			continue;
+
+		if ( !bBound )
+		{
+			Shader_BindLightmapPageFlash( pRenderContext, false );
+			bBound = true;
+		}
+		Shader_DrawSurfaceDynamic( pRenderContext, surfID );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Flashes every surface on the shown lightmap page across the map, through
+// walls. Brush entities can move, so only the ones in view flash.
+//-----------------------------------------------------------------------------
+void Shader_DrawLightmapPageFlashThroughWalls()
+{
+	if ( g_ShaderDebug.lightmapPage < 0 || !host_state.worldmodel )
+		return;
+
+	CMatRenderContextPtr pRenderContext( materials );
+	Shader_BindLightmapPageFlash( pRenderContext, true );
+
+	const model_t *pWorld = host_state.worldmodel;
+	SurfaceHandle_t surfID = SurfaceHandleFromIndex( pWorld->brush.firstmodelsurface, pWorld->brush.pShared );
+	for ( int i = 0; i < pWorld->brush.nummodelsurfaces; i++, surfID++ )
+	{
+		// A displacement's base face has its lightmap page, but isn't drawn
+		if ( ( MSurf_Flags( surfID ) & ( SURFDRAW_NODRAW | SURFDRAW_HAS_DISP ) ) ||
+			 materialSortInfoArray[MSurf_MaterialSortID( surfID )].lightmapPageID != g_ShaderDebug.lightmapPage )
+			continue;
+
+		Shader_DrawSurfaceDynamic( pRenderContext, surfID );
+	}
+
+	DispInfo_DrawLightmapPage( g_ShaderDebug.lightmapPage );
+}
+
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -1806,6 +1898,7 @@ static void ComputeDebugSettings( void )
 	g_ShaderDebug.surfacematerials = mat_surfacemat.GetBool();
 	// r_DispWalkable is only drawn by the displacement debug code
 	g_ShaderDebug.displacements = r_DispWalkable.GetBool();
+	g_ShaderDebug.lightmapPage = GetFlashingLightmapPage();
 	g_ShaderDebug.TestAnyDebug();
 }
 
@@ -1835,6 +1928,12 @@ void DrawDebugInformation( IMatRenderContext *pRenderContext, SurfaceHandle_t *p
 	if( g_ShaderDebug.luxels )
 	{
 		Shader_DrawLuxels(pRenderContext, pList, listCount);
+	}
+
+	// Flash the surfaces in view on the lightmap page mat_showlightmappage shows
+	if ( g_ShaderDebug.lightmapPage >= 0 )
+	{
+		Shader_DrawLightmapPageFlash( pRenderContext, pList, listCount );
 	}
 
 	if ( g_ShaderDebug.surfaceid )

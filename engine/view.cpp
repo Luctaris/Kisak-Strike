@@ -367,6 +367,9 @@ public:
 
 		SpatialPartition()->DrawDebugOverlays();
 
+		// mat_showlightmappage: the surfaces on the page, anywhere on the map
+		Shader_DrawLightmapPageFlashThroughWalls();
+
 		CDebugOverlay::Draw3DOverlays();
 
 		// Render occlusion debugging info

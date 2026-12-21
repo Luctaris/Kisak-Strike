@@ -1128,7 +1128,9 @@ extern void DebugDrawLightmapAtCrossHair();
 void R_DrawLightmaps( IWorldRenderList *pList, int pageId )
 {
 #ifdef USE_CONVARS
-	if ( pageId != -1 )
+	// Only pages that exist. Past the end, the page size and texture are read from
+	// whatever follows the page list, so the page could cover the whole screen.
+	if ( pageId >= 0 && pageId < materials->GetNumLightmapPages() )
 	{
 		DrawLightmapPage( pageId );
 		Shader_DrawLightmapPageChains( pList, pageId );

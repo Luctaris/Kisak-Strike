@@ -1066,6 +1066,16 @@ static void InitDebugMaterials( void )
 #ifndef DEDICATED
 	g_materialWireframe = GL_LoadMaterial( "debug/debugwireframe", TEXTURE_GROUP_OTHER );
 	g_materialTranslucentSingleColor = GL_LoadMaterial( "debug/debugtranslucentsinglecolor", TEXTURE_GROUP_OTHER );
+
+	// debug/debugtranslucentsinglecolor, seen through walls and from behind
+	KeyValues *pIgnoreZKeyValues = new KeyValues( "UnlitGeneric" );
+	pIgnoreZKeyValues->SetString( "$color", "[1 1 1]" );
+	pIgnoreZKeyValues->SetFloat( "$alpha", 0.5f );
+	pIgnoreZKeyValues->SetInt( "$ignorez", 1 );
+	pIgnoreZKeyValues->SetInt( "$nocull", 1 );
+	pIgnoreZKeyValues->SetInt( "$nofog", 1 );
+	g_materialTranslucentSingleColorIgnoreZ = g_pMaterialSystem->FindProceduralMaterial( "__debugtranslucentsinglecolorignorez", TEXTURE_GROUP_OTHER, pIgnoreZKeyValues );
+	g_materialTranslucentSingleColorIgnoreZ->IncrementReferenceCount();
 	g_materialTranslucentVertexColor = GL_LoadMaterial( "debug/debugtranslucentvertexcolor", TEXTURE_GROUP_OTHER );
 	g_materialWorldWireframe = GL_LoadMaterial( "debug/debugworldwireframe", TEXTURE_GROUP_OTHER );
 	g_materialWorldWireframeZBuffer = GL_LoadMaterial( "debug/debugworldwireframezbuffer", TEXTURE_GROUP_OTHER );
@@ -1187,6 +1197,8 @@ static void ShutdownDebugMaterials( void )
 	GL_UnloadMaterial( g_materialWorldWireframeZBuffer );
 	GL_UnloadMaterial( g_materialWorldWireframe );
 	GL_UnloadMaterial( g_materialTranslucentSingleColor );
+	GL_UnloadMaterial( g_materialTranslucentSingleColorIgnoreZ );
+	g_materialTranslucentSingleColorIgnoreZ = NULL;
 	GL_UnloadMaterial( g_materialTranslucentVertexColor );
 	GL_UnloadMaterial( g_materialWireframe );
 	GL_UnloadMaterial( g_pMaterialShadowBuild );
