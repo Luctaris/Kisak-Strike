@@ -215,7 +215,7 @@ void BuildGammaTable( float gamma, float texGamma, float brightness, int overbri
 	for (i=0 ; i<1024 ; i++)
 	{
 		// convert from linear space (0..1) to nonlinear texture space (0..255)
-		lineartotexture[i] = ( int )pow( i / 1023.0, 1.0 / texGamma ) * 255;
+		lineartotexture[i] = ( int )( pow( i / 1023.0, 1.0 / texGamma ) * 255 );
 	}
 
 #if 0
