@@ -16,6 +16,15 @@
 #include "cl_main.h"
 #include "tier0/vprof.h"
 #include "debugoverlay.h"
+#include "enginetrace.h"
+#include "icliententity.h"
+#include "icliententitylist.h"
+#include "gl_matsysiface.h"
+#include "tier1/fmtstr.h"
+#include "client_class.h"
+#include "server.h"
+#include "pr_edict.h"
+#include "disp.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -49,6 +58,7 @@ struct LightVecState_t
 	float*	m_pTextureT;
 	float*	m_pLightmapS;
 	float*	m_pLightmapT;
+	Vector2D* m_pLuxel;	// where the closest hit is in its face's lightmap, in luxels; can be NULL
 	SurfaceHandle_t m_nSkySurfID;
 	bool	m_bUseLightStyles;
 	CUtlVector<IDispInfo *>	m_LightTestDisps;
@@ -492,6 +502,10 @@ static bool FASTCALL FindIntersectionAtSurface( SurfaceHandle_t surfID, float f,
 
 	// Store off the hit distance...
 	state.m_HitFrac = f;
+	if ( state.m_pLuxel )
+	{
+		state.m_pLuxel->Init( ds, dt );
+	}
 
 	// You heard the man!
 	ComputeTextureCoordsAtIntersection( pTex, pt, state.m_pTextureS, state.m_pTextureT );
@@ -573,6 +587,10 @@ static SurfaceHandle_t R_LightVecDisplacementChain( LightVecState_t& state, bool
 			state.m_HitFrac = dist;
 			surfID = pDispInfo->GetParent();
 			ComputeLightmapColor( surfID, (int)luv.x, (int)luv.y, bUseLightStyles, c );
+			if ( state.m_pLuxel )
+			{
+				*state.m_pLuxel = luv;
+			}
 
 			if (state.m_pLightmapS && state.m_pLightmapT)
 			{
@@ -769,6 +787,7 @@ SurfaceHandle_t R_LightVec (const Vector& start, const Vector& end, bool bUseLig
 	state.m_pTextureT = textureT;
 	state.m_pLightmapS = lightmapS;
 	state.m_pLightmapT = lightmapT;
+	state.m_pLuxel = NULL;
 	state.m_nSkySurfID = SURFACE_HANDLE_INVALID;
 	state.m_bUseLightStyles = bUseLightStyles;
 
@@ -833,4 +852,781 @@ colorVec R_LightPoint (Vector& p)
 		c.r = c.g = c.b = c.a = 0;
 	}
 	return c;
+}
+
+
+//-----------------------------------------------------------------------------
+// mat_showlightmapinfo: the lightmap of the brush face under the crosshair
+//-----------------------------------------------------------------------------
+static ConVar mat_showlightmapinfo( "mat_showlightmapinfo", "0", FCVAR_CHEAT, "Outline the brush face under the crosshair and show its lightmap: what the face is part of, its index, its lightmap page, where it is in the page, its luxel scale, its light styles, and with mat_luxels on too, the luxel under the crosshair" );
+
+bool R_ShowLightmapInfo()
+{
+	return mat_showlightmapinfo.GetBool();
+}
+
+// The closest lightmapped face of a brush model along a ray given in the model's
+// own space. Also gives how far along the ray it is (0..1), where the ray meets
+// its lightmap, in luxels from the lightmap's corner, and whether the ray met a
+// displacement, which uses its base face's lightmap: then that face is returned.
+static SurfaceHandle_t LightmapFaceAlongRay( model_t *pModel, const Vector &vecStart, const Vector &vecEnd, float &flFrac, Vector2D &luxel, bool &bDisplacement )
+{
+	// Marks the displacements tested, as R_LightVec does
+	++r_surfacevisframe;
+
+	LightVecState_t state;
+	state.m_HitFrac = 1.0f;
+	state.m_Ray.Init( vecStart, vecEnd );
+	state.m_pTextureS = state.m_pTextureT = NULL;
+	state.m_pLightmapS = state.m_pLightmapT = NULL;
+	state.m_pLuxel = &luxel;
+	state.m_nSkySurfID = SURFACE_HANDLE_INVALID;
+	state.m_bUseLightStyles = true;
+
+	// The light the trace adds up on the way isn't used: the caller reads its one luxel
+	Vector vecLight( 0.0f, 0.0f, 0.0f );
+	SurfaceHandle_t surfID = RecursiveLightPoint( &pModel->brush.pShared->nodes[pModel->brush.firstnode], 0.0f, 1.0f, vecLight, state );
+	SurfaceHandle_t dispSurfID = R_LightVecDisplacementChain( state, true, vecLight );
+	bDisplacement = IS_SURF_VALID( dispSurfID );
+	if ( bDisplacement )
+	{
+		surfID = dispSurfID;
+	}
+
+	flFrac = state.m_HitFrac;
+	return surfID;
+}
+
+// Skips the local player, which the trace starts inside, and brush entities that
+// aren't drawn: they can't hide a face
+class CTraceFilterLightmapInfo : public CTraceFilter
+{
+public:
+	CTraceFilterLightmapInfo()
+	{
+		m_pPlayer = entitylist->GetClientEntity( GetBaseLocalClient().m_nPlayerSlot + 1 );
+	}
+
+	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
+	{
+		IClientUnknown *pUnknown = static_cast< IClientUnknown * >( pHandleEntity );
+		IClientEntity *pEntity = pUnknown ? pUnknown->GetIClientEntity() : NULL;
+		if ( !pEntity )
+			return true;	// a static prop
+
+		if ( pEntity == m_pPlayer )
+			return false;
+
+		const model_t *pModel = pEntity->GetModel();
+		return !pModel || pModel->type != mod_brush || pEntity->ShouldDraw();
+	}
+
+private:
+	IClientEntity *m_pPlayer;
+};
+
+static void AddLightmapInfoLine( char (*pszLines)[128], int nMaxLines, int &nLines, PRINTF_FORMAT_STRING const char *pFormat, ... ) FMTFUNCTION( 4, 5 );
+static void AddLightmapInfoLine( char (*pszLines)[128], int nMaxLines, int &nLines, const char *pFormat, ... )
+{
+	if ( nLines >= nMaxLines )
+		return;
+
+	va_list args;
+	va_start( args, pFormat );
+	V_vsnprintf( pszLines[nLines++], sizeof( pszLines[0] ), pFormat, args );
+	va_end( args );
+}
+
+// The lightmapped face under the crosshair
+struct LightmapInfoPick_t
+{
+	SurfaceHandle_t m_SurfID;		// SURFACE_HANDLE_INVALID when there is none
+	model_t *m_pModel;				// the world, or the brush entity's model the face is part of
+	matrix3x4_t m_ModelToWorld;
+	Vector2D m_Luxel;				// where the crosshair meets the face's lightmap, in luxels from its corner
+	bool m_bDisplacement;			// it's on a displacement, and m_SurfID is its base face
+	int m_nEntIndex;				// the brush entity the face is part of, 0 for the world
+	char m_szClassName[64];			// that brush entity's class
+};
+
+// A brush entity's class: the map's name for it, func_door, when the server is
+// this game's, else the class it is networked as, CBaseDoor
+static void GetBrushEntityClassName( int nEntIndex, IClientEntity *pEntity, char *pszClassName, int nSize )
+{
+	if ( sv.IsActive() && nEntIndex < sv.num_edicts )
+	{
+		edict_t *pEdict = EDICT_NUM( nEntIndex );
+		if ( pEdict && !pEdict->IsFree() && pEdict->GetClassName() && pEdict->GetClassName()[0] )
+		{
+			V_strncpy( pszClassName, pEdict->GetClassName(), nSize );
+			return;
+		}
+	}
+
+	IClientNetworkable *pNetworkable = pEntity ? pEntity->GetClientNetworkable() : NULL;
+	ClientClass *pClass = pNetworkable ? pNetworkable->GetClientClass() : NULL;
+	V_strncpy( pszClassName, ( pClass && pClass->m_pNetworkName ) ? pClass->m_pNetworkName : "unknown class", nSize );
+}
+
+// Finds the lightmapped face under the crosshair, once a frame, so the text and
+// the highlight agree
+static const LightmapInfoPick_t &PickLightmapFace()
+{
+	static LightmapInfoPick_t s_Pick;
+	static int s_nPickFrame = -1;
+	if ( s_nPickFrame == host_framecount )
+		return s_Pick;
+
+	s_nPickFrame = host_framecount;
+	s_Pick.m_SurfID = SURFACE_HANDLE_INVALID;
+	s_Pick.m_nEntIndex = 0;
+	s_Pick.m_szClassName[0] = '\0';
+	if ( !host_state.worldmodel || !entitylist || !GetBaseLocalClient().IsActive() )
+		return s_Pick;
+
+	Vector vecStart = MainViewOrigin( 0 ), vecEnd;
+	VectorMA( vecStart, MAX_TRACE_LENGTH, MainViewForward( 0 ), vecEnd );
+
+	// First, what blocks the view: the world, brush entities and models alike,
+	// whether they have lightmaps or not. Models by their boxes: testing their
+	// hitboxes would set up their bones in the middle of painting.
+	Ray_t ray;
+	ray.Init( vecStart, vecEnd );
+	trace_t tr;
+	CTraceFilterLightmapInfo filter;
+	g_pEngineTraceClient->TraceRay( ray, CONTENTS_SOLID | CONTENTS_MOVEABLE | CONTENTS_MONSTER | CONTENTS_WINDOW | CONTENTS_DEBRIS | CONTENTS_GRATE, &filter, &tr );
+
+	IClientEntity *pBlocker = tr.DidHit() ? reinterpret_cast< IClientEntity * >( tr.m_pEnt ) : NULL;
+	bool bBlockedByBrush = false;
+	if ( pBlocker == entitylist->GetClientEntity( 0 ) )
+	{
+		// The world, or a static prop in it: then hitbox is the prop's index + 1
+		bBlockedByBrush = ( tr.hitbox == 0 );
+	}
+	else if ( pBlocker )
+	{
+		const model_t *pModel = pBlocker->GetModel();
+		bBlockedByBrush = pModel && pModel->type == mod_brush;
+	}
+
+	// Then the closest lightmapped face up to there. A brush face that blocks the view
+	// is the face found here, give or take rounding, so allow a unit past it.
+	float flMaxFrac = tr.fraction;
+	if ( bBlockedByBrush )
+	{
+		flMaxFrac = MIN( flMaxFrac + 1.0f / MAX_TRACE_LENGTH, 1.0f );
+	}
+	Vector vecMaxEnd;
+	VectorLerp( vecStart, vecEnd, flMaxFrac, vecMaxEnd );
+
+	Vector2D luxel( 0.0f, 0.0f );
+	float flFrac = 1.0f;
+	bool bDisplacement = false;
+	SurfaceHandle_t surfID = LightmapFaceAlongRay( host_state.worldmodel, vecStart, vecMaxEnd, flFrac, luxel, bDisplacement );
+	if ( IS_SURF_VALID( surfID ) )
+	{
+		s_Pick.m_SurfID = surfID;
+		s_Pick.m_pModel = host_state.worldmodel;
+		SetIdentityMatrix( s_Pick.m_ModelToWorld );
+		s_Pick.m_Luxel = luxel;
+		s_Pick.m_bDisplacement = bDisplacement;
+		s_Pick.m_nEntIndex = 0;
+	}
+	else
+	{
+		flFrac = 1.0f;
+	}
+
+	// Brush entities that are drawn, solid or not, in their own space
+	for ( int i = 1; i <= entitylist->GetHighestEntityIndex(); ++i )
+	{
+		IClientEntity *pEntity = entitylist->GetClientEntity( i );
+		if ( !pEntity || pEntity->IsDormant() || !pEntity->ShouldDraw() )
+			continue;
+
+		model_t *pModel = const_cast< model_t * >( pEntity->GetModel() );
+		if ( !pModel || pModel->type != mod_brush || pModel == host_state.worldmodel )
+			continue;
+
+		const matrix3x4_t &entityToWorld = pEntity->RenderableToWorldTransform();
+		Vector vecLocalStart, vecLocalEnd;
+		VectorITransform( vecStart, entityToWorld, vecLocalStart );
+		VectorITransform( vecMaxEnd, entityToWorld, vecLocalEnd );
+
+		Vector2D entityLuxel;
+		float flEntityFrac;
+		bool bEntityDisplacement;
+		SurfaceHandle_t entitySurfID = LightmapFaceAlongRay( pModel, vecLocalStart, vecLocalEnd, flEntityFrac, entityLuxel, bEntityDisplacement );
+		if ( IS_SURF_VALID( entitySurfID ) && flEntityFrac < flFrac )
+		{
+			flFrac = flEntityFrac;
+			s_Pick.m_SurfID = entitySurfID;
+			s_Pick.m_pModel = pModel;
+			MatrixCopy( entityToWorld, s_Pick.m_ModelToWorld );
+			s_Pick.m_Luxel = entityLuxel;
+			s_Pick.m_bDisplacement = bEntityDisplacement;
+			s_Pick.m_nEntIndex = i;
+		}
+	}
+
+	if ( IS_SURF_VALID( s_Pick.m_SurfID ) && s_Pick.m_nEntIndex )
+	{
+		GetBrushEntityClassName( s_Pick.m_nEntIndex, entitylist->GetClientEntity( s_Pick.m_nEntIndex ), s_Pick.m_szClassName, sizeof( s_Pick.m_szClassName ) );
+	}
+
+	return s_Pick;
+}
+
+// The luxel nearest the crosshair. Luxel n's value sits at n, where the engine
+// shows it unblended, so it is the nearest one from n - 0.5 to n + 0.5.
+static void GetPickedLuxel( const LightmapInfoPick_t &pick, int &nLuxelS, int &nLuxelT )
+{
+	msurfacelighting_t *pLighting = SurfaceLighting( pick.m_SurfID );
+	nLuxelS = clamp( (int)floorf( pick.m_Luxel.x + 0.5f ), 0, (int)pLighting->m_LightmapExtents[0] );
+	nLuxelT = clamp( (int)floorf( pick.m_Luxel.y + 0.5f ), 0, (int)pLighting->m_LightmapExtents[1] );
+}
+
+// A luxel's color, in linear light, with all its styles at their current
+// brightness. False when the face's luxels aren't kept after loading.
+static bool GetLuxelColor( SurfaceHandle_t surfID, int nLuxelS, int nLuxelT, Vector &vecColor )
+{
+	msurfacelighting_t *pLighting = SurfaceLighting( surfID );
+	if ( !pLighting->m_pSamples || ( !g_bHunkAllocLightmaps && r_keepstyledlightmapsonly.GetBool() ) )
+		return false;
+
+	vecColor.Init( 0.0f, 0.0f, 0.0f );
+	ComputeLightmapColor( surfID, nLuxelS, nLuxelT, true, vecColor );
+	return true;
+}
+
+// mat_showlightmapinfo's text, one line in each of pszLines. Returns the number of
+// lines, 0 when there is nothing to show.
+int R_GetLightmapInfo( char (*pszLines)[128], int nMaxLines )
+{
+	if ( !mat_showlightmapinfo.GetBool() )
+		return 0;
+
+	// Nothing to show for sky, models, invisible brushes and faces without a lightmap
+	const LightmapInfoPick_t &pick = PickLightmapFace();
+	if ( !IS_SURF_VALID( pick.m_SurfID ) )
+		return 0;
+
+	int nLines = 0;
+	SurfaceHandle_t surfID = pick.m_SurfID;
+	msurfacelighting_t *pLighting = SurfaceLighting( surfID );
+	int nWidth = pLighting->m_LightmapExtents[0] + 1;
+	int nHeight = pLighting->m_LightmapExtents[1] + 1;
+
+	// What the face is part of. func_detail brushes become part of the world, but
+	// their faces aren't on the BSP tree's nodes.
+	char szEntity[128] = "";
+	if ( pick.m_nEntIndex )
+	{
+		V_snprintf( szEntity, sizeof( szEntity ), "brush entity (%s) #%d, model %s", pick.m_szClassName, pick.m_nEntIndex, pick.m_pModel->szPathName );
+	}
+	if ( pick.m_bDisplacement )
+	{
+		AddLightmapInfoLine( pszLines, nMaxLines, nLines, "type     displacement%s%s", szEntity[0] ? " on " : "", szEntity );
+		AddLightmapInfoLine( pszLines, nMaxLines, nLines, "face     %d (base face)", MSurf_Index( surfID ) );
+	}
+	else
+	{
+		if ( szEntity[0] )
+		{
+			AddLightmapInfoLine( pszLines, nMaxLines, nLines, "type     %s", szEntity );
+		}
+		else
+		{
+			AddLightmapInfoLine( pszLines, nMaxLines, nLines, "type     %s", ( MSurf_Flags( surfID ) & SURFDRAW_NODE ) ? "world" : "world (func_detail)" );
+		}
+		AddLightmapInfoLine( pszLines, nMaxLines, nLines, "face     %d", MSurf_Index( surfID ) );
+	}
+
+	AddLightmapInfoLine( pszLines, nMaxLines, nLines, "page     %d/%d", materialSortInfoArray[MSurf_MaterialSortID( surfID )].lightmapPageID, materials->GetNumLightmapPages() - 1 );
+	AddLightmapInfoLine( pszLines, nMaxLines, nLines, "in page  at %d, %d, %d x %d luxels",
+		MSurf_OffsetIntoLightmapPage( surfID )[0], MSurf_OffsetIntoLightmapPage( surfID )[1], nWidth, nHeight );
+
+	// Hammer's lightmap scale is the other way up: world units per luxel
+	mtexinfo_t *pTexInfo = MSurf_TexInfo( surfID );
+	float flLuxelsPerUnitS = pTexInfo->lightmapVecsLuxelsPerWorldUnits[0].AsVector3D().Length();
+	float flLuxelsPerUnitT = pTexInfo->lightmapVecsLuxelsPerWorldUnits[1].AsVector3D().Length();
+	if ( flLuxelsPerUnitS > 0.0f && flLuxelsPerUnitT > 0.0f )
+	{
+		if ( fabsf( flLuxelsPerUnitS - flLuxelsPerUnitT ) <= 0.0001f * flLuxelsPerUnitS )
+		{
+			AddLightmapInfoLine( pszLines, nMaxLines, nLines, "scale    %.4g luxels per unit (lightmap scale %.4g)", flLuxelsPerUnitS, 1.0f / flLuxelsPerUnitS );
+		}
+		else
+		{
+			AddLightmapInfoLine( pszLines, nMaxLines, nLines, "scale    %.4g x %.4g luxels per unit (lightmap scale %.4g x %.4g)",
+				flLuxelsPerUnitS, flLuxelsPerUnitT, 1.0f / flLuxelsPerUnitS, 1.0f / flLuxelsPerUnitT );
+		}
+	}
+
+	// 255 marks an unused style
+	char szStyles[32] = "";
+	for ( int nMap = 0; nMap < MAXLIGHTMAPS && pLighting->m_nStyles[nMap] != 255; ++nMap )
+	{
+		V_strncat( szStyles, CFmtStr( "%s%d", nMap ? " " : "", pLighting->m_nStyles[nMap] ), sizeof( szStyles ) );
+	}
+	AddLightmapInfoLine( pszLines, nMaxLines, nLines, "styles   %s", szStyles[0] ? szStyles : "none" );
+
+	// With mat_luxels on too, the luxel under the crosshair
+	if ( !mat_luxels.GetBool() )
+		return nLines;
+
+	int nLuxelS, nLuxelT;
+	GetPickedLuxel( pick, nLuxelS, nLuxelT );
+	Vector vecColor;
+	if ( GetLuxelColor( surfID, nLuxelS, nLuxelT, vecColor ) )
+	{
+		AddLightmapInfoLine( pszLines, nMaxLines, nLines, "luxel    %d, %d: rgb %d %d %d, linear %.2f %.2f %.2f", nLuxelS, nLuxelT,
+			LinearToTexture( vecColor.x ), LinearToTexture( vecColor.y ), LinearToTexture( vecColor.z ), vecColor.x, vecColor.y, vecColor.z );
+	}
+	else
+	{
+		AddLightmapInfoLine( pszLines, nMaxLines, nLines, "luxel    %d, %d (its color is unloaded)", nLuxelS, nLuxelT );
+	}
+
+	return nLines;
+}
+
+//-----------------------------------------------------------------------------
+// The overlays' drawing. Points are pulled toward the camera, which keeps them
+// where they are on screen, so that what they are drawn on doesn't hide them.
+//-----------------------------------------------------------------------------
+static Vector PullTowardEye( const Vector &vecWorld )
+{
+	Vector vecToEye = MainViewOrigin( 0 ) - vecWorld;
+	float flDist = vecToEye.Length();
+	float flPull = 0.1f + 0.001f * flDist;
+	if ( flDist <= flPull )
+		return vecWorld;
+
+	Vector vecPulled;
+	VectorMA( vecWorld, flPull / flDist, vecToEye, vecPulled );
+	return vecPulled;
+}
+
+// Lines, two points each, in batches the dynamic mesh takes
+static void DrawOverlayLines( const CUtlVector< Vector > &lines, unsigned char r, unsigned char g, unsigned char b )
+{
+	const int nBatch = 512;
+	int nLines = lines.Count() / 2;
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->Bind( g_pMaterialWireframeVertexColor );
+	CMeshBuilder meshBuilder;
+	for ( int nFirst = 0; nFirst < nLines; nFirst += nBatch )
+	{
+		int nCount = MIN( nBatch, nLines - nFirst );
+		IMesh *pMesh = pRenderContext->GetDynamicMesh();
+		meshBuilder.Begin( pMesh, MATERIAL_LINES, nCount );
+		for ( int i = 2 * nFirst; i < 2 * ( nFirst + nCount ); ++i )
+		{
+			meshBuilder.Position3fv( lines[i].Base() );
+			meshBuilder.Color3ub( r, g, b );
+			meshBuilder.AdvanceVertex();
+		}
+		meshBuilder.End();
+		pMesh->Draw();
+	}
+}
+
+// Triangles, three points each, both ways round: one of them faces the camera.
+// With bVertexColor, for a material that takes it, in r, g, b.
+static void DrawOverlayTriangles( const CUtlVector< Vector > &tris, IMaterial *pMaterial, bool bVertexColor, unsigned char r = 0, unsigned char g = 0, unsigned char b = 0 )
+{
+	const int nBatch = 256;
+	int nTris = tris.Count() / 3;
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->Bind( pMaterial );
+	CMeshBuilder meshBuilder;
+	for ( int nFirst = 0; nFirst < nTris; nFirst += nBatch )
+	{
+		int nCount = MIN( nBatch, nTris - nFirst );
+		IMesh *pMesh = pRenderContext->GetDynamicMesh();
+		meshBuilder.Begin( pMesh, MATERIAL_TRIANGLES, 2 * nCount );
+		for ( int i = 3 * nFirst; i < 3 * ( nFirst + nCount ); i += 3 )
+		{
+			for ( int k = 0; k < 6; ++k )
+			{
+				meshBuilder.Position3fv( tris[i + ( ( k < 3 ) ? k : 5 - k )].Base() );
+				if ( bVertexColor )
+				{
+					meshBuilder.Color3ub( r, g, b );
+				}
+				meshBuilder.AdvanceVertex();
+			}
+		}
+		meshBuilder.End();
+		pMesh->Draw();
+	}
+}
+
+// A displacement's drawn triangle, as indices into its vertex grid. Where a
+// coarser neighbor makes it leave out vertices, the drawn triangles are bigger
+// than the grid's squares.
+static bool GetDispTriangle( const CDispInfo *pDisp, int iIndex, int iVert[3] )
+{
+	int nVerts = pDisp->GetSideLength() * pDisp->GetSideLength();
+	if ( pDisp->m_Verts.Count() < nVerts )
+		return false;
+
+	for ( int k = 0; k < 3; ++k )
+	{
+		iVert[k] = pDisp->m_Indices[iIndex + k] - pDisp->m_iVertOffset;
+		if ( iVert[k] < 0 || iVert[k] >= nVerts )
+			return false;
+	}
+	return true;
+}
+
+// Whether the edge between two of a displacement's vertices runs along a side of
+// its grid
+static bool IsDispSideEdge( int nSide, int a, int b )
+{
+	int ax = a % nSide, ay = a / nSide, bx = b % nSide, by = b / nSide;
+	return ( ax == bx && ( ax == 0 || ax == nSide - 1 ) ) || ( ay == by && ( ay == 0 || ay == nSide - 1 ) );
+}
+
+//-----------------------------------------------------------------------------
+// Outlines the face under the crosshair; on a displacement, the edge of the
+// displaced surface as it is drawn.
+//-----------------------------------------------------------------------------
+static void DrawPickedFaceOutline( const LightmapInfoPick_t &pick )
+{
+	SurfaceHandle_t surfID = pick.m_SurfID;
+	CUtlVector< Vector > lines;
+	if ( pick.m_bDisplacement )
+	{
+		CDispInfo *pDisp = static_cast< CDispInfo * >( MSurf_DispInfo( surfID ) );
+		if ( !pDisp )
+			return;
+
+		int nSide = pDisp->GetSideLength();
+		for ( int iIndex = 0; iIndex + 2 < pDisp->m_nIndices; iIndex += 3 )
+		{
+			int iVert[3];
+			if ( !GetDispTriangle( pDisp, iIndex, iVert ) )
+				continue;
+
+			for ( int k = 0; k < 3; ++k )
+			{
+				int a = iVert[k], b = iVert[( k + 1 ) % 3];
+				if ( IsDispSideEdge( nSide, a, b ) )
+				{
+					lines.AddToTail( pDisp->m_Verts[a].m_vPos );
+					lines.AddToTail( pDisp->m_Verts[b].m_vPos );
+				}
+			}
+		}
+	}
+	else
+	{
+		worldbrushdata_t *pBrushData = pick.m_pModel->brush.pShared;
+		int nFirstVert = MSurf_FirstVertIndex( surfID );
+		int nFaceVerts = MSurf_VertCount( surfID );
+		for ( int i = 0; i < nFaceVerts; ++i )
+		{
+			lines.AddToTail( pBrushData->vertexes[pBrushData->vertindices[nFirstVert + i]].position );
+			lines.AddToTail( pBrushData->vertexes[pBrushData->vertindices[nFirstVert + ( i + 1 ) % nFaceVerts]].position );
+		}
+	}
+
+	for ( int i = 0; i < lines.Count(); ++i )
+	{
+		Vector vecWorld;
+		VectorTransform( lines[i], pick.m_ModelToWorld, vecWorld );
+		lines[i] = PullTowardEye( vecWorld );
+	}
+	DrawOverlayLines( lines, 0, 255, 255 );
+}
+
+//-----------------------------------------------------------------------------
+// The luxel under the crosshair: the part of the face nearer its point than any
+// other luxel's, where it shows more than any other once the lightmap is
+// blended. A luxel's point is where its value sits: where mat_luxels' lines
+// cross. In lightmap space that part is a square, cut to the face's edges: edge
+// luxels reach half a luxel past the face, or more. flHalfSize is half its side,
+// in luxels: 0.5 for the luxel's part.
+//-----------------------------------------------------------------------------
+
+// On a flat face, the square on the face's plane
+static void GetFaceLuxelArea( const LightmapInfoPick_t &pick, int nLuxelS, int nLuxelT, float flHalfSize, CUtlVector< Vector > &tris, CUtlVector< Vector > &lines )
+{
+	SurfaceHandle_t surfID = pick.m_SurfID;
+	int nFaceVerts = MSurf_VertCount( surfID );
+	if ( nFaceVerts < 3 )
+		return;
+
+	// Lightmap space, in luxels from the lightmap's corner: s = vecS . pos + flS
+	msurfacelighting_t *pLighting = SurfaceLighting( surfID );
+	mtexinfo_t *pTexInfo = MSurf_TexInfo( surfID );
+	const Vector &vecS = pTexInfo->lightmapVecsLuxelsPerWorldUnits[0].AsVector3D();
+	const Vector &vecT = pTexInfo->lightmapVecsLuxelsPerWorldUnits[1].AsVector3D();
+	float flS = pTexInfo->lightmapVecsLuxelsPerWorldUnits[0][3] - pLighting->m_LightmapMins[0];
+	float flT = pTexInfo->lightmapVecsLuxelsPerWorldUnits[1][3] - pLighting->m_LightmapMins[1];
+
+	// And back from there to the face's plane: the point with a given s, t and
+	// plane distance, by Cramer's rule
+	const cplane_t &plane = MSurf_Plane( surfID );
+	Vector vecTxN, vecNxS, vecSxT;
+	CrossProduct( vecT, plane.normal, vecTxN );
+	CrossProduct( plane.normal, vecS, vecNxS );
+	CrossProduct( vecS, vecT, vecSxT );
+	float flDet = DotProduct( vecS, vecTxN );
+	if ( fabsf( flDet ) < 1e-8f )
+		return;
+
+	// The face in lightmap space, and which side of its edges is inside
+	worldbrushdata_t *pBrushData = pick.m_pModel->brush.pShared;
+	CUtlVector< Vector2D > face;
+	face.SetCount( nFaceVerts );
+	for ( int i = 0; i < nFaceVerts; ++i )
+	{
+		const Vector &vecPos = pBrushData->vertexes[pBrushData->vertindices[MSurf_FirstVertIndex( surfID ) + i]].position;
+		face[i].Init( DotProduct( vecPos, vecS ) + flS, DotProduct( vecPos, vecT ) + flT );
+	}
+	float flArea = 0.0f;
+	for ( int i = 0; i < nFaceVerts; ++i )
+	{
+		const Vector2D &a = face[i], &b = face[( i + 1 ) % nFaceVerts];
+		flArea += a.x * b.y - b.x * a.y;
+	}
+	float flInside = ( flArea < 0.0f ) ? -1.0f : 1.0f;
+
+	// The luxel's square, cut down to the face one edge at a time
+	CUtlVector< Vector2D > area, clipped;
+	area.AddToTail( Vector2D( nLuxelS - flHalfSize, nLuxelT - flHalfSize ) );
+	area.AddToTail( Vector2D( nLuxelS + flHalfSize, nLuxelT - flHalfSize ) );
+	area.AddToTail( Vector2D( nLuxelS + flHalfSize, nLuxelT + flHalfSize ) );
+	area.AddToTail( Vector2D( nLuxelS - flHalfSize, nLuxelT + flHalfSize ) );
+	for ( int i = 0; i < nFaceVerts && area.Count() >= 3; ++i )
+	{
+		const Vector2D &a = face[i];
+		Vector2D vecEdge = face[( i + 1 ) % nFaceVerts] - a;
+		clipped.RemoveAll();
+		for ( int j = 0; j < area.Count(); ++j )
+		{
+			const Vector2D &p = area[j], &q = area[( j + 1 ) % area.Count()];
+			float flP = flInside * ( vecEdge.x * ( p.y - a.y ) - vecEdge.y * ( p.x - a.x ) );
+			float flQ = flInside * ( vecEdge.x * ( q.y - a.y ) - vecEdge.y * ( q.x - a.x ) );
+			if ( flP >= 0.0f )
+			{
+				clipped.AddToTail( p );
+			}
+			if ( ( flP >= 0.0f ) != ( flQ >= 0.0f ) )
+			{
+				clipped.AddToTail( p + ( q - p ) * ( flP / ( flP - flQ ) ) );
+			}
+		}
+		area.Swap( clipped );
+	}
+	if ( area.Count() < 3 )
+		return;
+
+	// Into the world, lifted off the face toward the camera so the two don't flicker
+	Vector vecNormal;
+	VectorRotate( plane.normal, pick.m_ModelToWorld, vecNormal );
+	CUtlVector< Vector > points;
+	points.SetCount( area.Count() );
+	Vector vecCenter( 0.0f, 0.0f, 0.0f );
+	for ( int i = 0; i < area.Count(); ++i )
+	{
+		Vector vecLocal = vecTxN * ( area[i].x - flS ) + vecNxS * ( area[i].y - flT ) + vecSxT * plane.dist;
+		vecLocal /= flDet;
+		VectorTransform( vecLocal, pick.m_ModelToWorld, points[i] );
+		vecCenter += points[i];
+	}
+	vecCenter /= area.Count();
+	Vector vecToEye = MainViewOrigin( 0 ) - vecCenter;
+	float flLift = 0.1f + 0.001f * vecToEye.Length();
+	if ( DotProduct( vecNormal, vecToEye ) < 0.0f )
+	{
+		flLift = -flLift;
+	}
+	for ( int i = 0; i < points.Count(); ++i )
+	{
+		VectorMA( points[i], flLift, vecNormal, points[i] );
+	}
+
+	for ( int i = 1; i + 1 < points.Count(); ++i )
+	{
+		tris.AddToTail( points[0] );
+		tris.AddToTail( points[i] );
+		tris.AddToTail( points[i + 1] );
+	}
+	for ( int i = 0; i < points.Count(); ++i )
+	{
+		lines.AddToTail( points[i] );
+		lines.AddToTail( points[( i + 1 ) % points.Count()] );
+	}
+}
+
+// A corner of a piece of a displacement's triangle, in lightmap space and in the
+// world, and whether the piece's edge to the next corner is drawn
+struct DispLuxelCorner_t
+{
+	Vector2D m_vecLuxel;
+	Vector m_vecPos;
+	bool m_bDrawEdge;
+};
+
+// How far inside one side of the luxel's square: s >= min, s <= max, t >= min,
+// t <= max, with the bounds in that order
+static float InsideLuxelSquareSide( const Vector2D &vecLuxel, int nSquareSide, const float *pBounds )
+{
+	float flCoord = ( nSquareSide < 2 ) ? vecLuxel.x : vecLuxel.y;
+	return ( nSquareSide & 1 ) ? pBounds[nSquareSide] - flCoord : flCoord - pBounds[nSquareSide];
+}
+
+// On a displacement, the square bends with the surface. The lightmap is spread
+// evenly over the vertex grid, and from there over each drawn triangle, so the
+// square is cut out of each of them. Its edges are drawn where they are the
+// square's sides or the displacement's.
+static void GetDispLuxelArea( const LightmapInfoPick_t &pick, int nLuxelS, int nLuxelT, float flHalfSize, CUtlVector< Vector > &tris, CUtlVector< Vector > &lines )
+{
+	SurfaceHandle_t surfID = pick.m_SurfID;
+	CDispInfo *pDisp = static_cast< CDispInfo * >( MSurf_DispInfo( surfID ) );
+	if ( !pDisp )
+		return;
+
+	// The vertices' lightmap coordinates are in the page, from 0 to 1: back to
+	// luxels from the face's lightmap corner, as ComputeLightmapAndTextureCoordinate
+	// does
+	int nPageWide, nPageTall;
+	materials->GetLightmapPageSize( materialSortInfoArray[MSurf_MaterialSortID( surfID )].lightmapPageID, &nPageWide, &nPageTall );
+	float flOffsetS = 0.5f + MSurf_OffsetIntoLightmapPage( surfID )[0];
+	float flOffsetT = 0.5f + MSurf_OffsetIntoLightmapPage( surfID )[1];
+
+	const float flBounds[4] = { nLuxelS - flHalfSize, nLuxelS + flHalfSize, nLuxelT - flHalfSize, nLuxelT + flHalfSize };
+	int nSide = pDisp->GetSideLength();
+	CUtlVector< DispLuxelCorner_t > piece, clipped;
+	for ( int iIndex = 0; iIndex + 2 < pDisp->m_nIndices; iIndex += 3 )
+	{
+		int iVert[3];
+		if ( !GetDispTriangle( pDisp, iIndex, iVert ) )
+			continue;
+
+		piece.SetCount( 3 );
+		for ( int k = 0; k < 3; ++k )
+		{
+			const CDispRenderVert &vert = pDisp->m_Verts[iVert[k]];
+			piece[k].m_vecLuxel.Init( vert.m_LMCoords.x * nPageWide - flOffsetS, vert.m_LMCoords.y * nPageTall - flOffsetT );
+			piece[k].m_vecPos = vert.m_vPos;
+			piece[k].m_bDrawEdge = IsDispSideEdge( nSide, iVert[k], iVert[( k + 1 ) % 3] );
+		}
+
+		for ( int nSquareSide = 0; nSquareSide < 4 && piece.Count() >= 3; ++nSquareSide )
+		{
+			clipped.RemoveAll();
+			for ( int j = 0; j < piece.Count(); ++j )
+			{
+				const DispLuxelCorner_t &p = piece[j], &q = piece[( j + 1 ) % piece.Count()];
+				float flP = InsideLuxelSquareSide( p.m_vecLuxel, nSquareSide, flBounds );
+				float flQ = InsideLuxelSquareSide( q.m_vecLuxel, nSquareSide, flBounds );
+				if ( flP >= 0.0f )
+				{
+					clipped.AddToTail( p );
+				}
+				if ( ( flP >= 0.0f ) != ( flQ >= 0.0f ) )
+				{
+					float flFrac = flP / ( flP - flQ );
+					DispLuxelCorner_t &corner = clipped[clipped.AddToTail()];
+					corner.m_vecLuxel = p.m_vecLuxel + ( q.m_vecLuxel - p.m_vecLuxel ) * flFrac;
+					corner.m_vecPos = p.m_vecPos + ( q.m_vecPos - p.m_vecPos ) * flFrac;
+					// Going out, the edge from here runs along the square's side;
+					// coming back in, along p's
+					corner.m_bDrawEdge = ( flP >= 0.0f ) ? true : p.m_bDrawEdge;
+				}
+			}
+			piece.Swap( clipped );
+		}
+		if ( piece.Count() < 3 )
+			continue;
+
+		for ( int i = 0; i < piece.Count(); ++i )
+		{
+			Vector vecWorld;
+			VectorTransform( piece[i].m_vecPos, pick.m_ModelToWorld, vecWorld );
+			piece[i].m_vecPos = PullTowardEye( vecWorld );
+		}
+		for ( int i = 1; i + 1 < piece.Count(); ++i )
+		{
+			tris.AddToTail( piece[0].m_vecPos );
+			tris.AddToTail( piece[i].m_vecPos );
+			tris.AddToTail( piece[i + 1].m_vecPos );
+		}
+		for ( int i = 0; i < piece.Count(); ++i )
+		{
+			if ( piece[i].m_bDrawEdge )
+			{
+				lines.AddToTail( piece[i].m_vecPos );
+				lines.AddToTail( piece[( i + 1 ) % piece.Count()].m_vecPos );
+			}
+		}
+	}
+}
+
+static void GetLuxelArea( const LightmapInfoPick_t &pick, int nLuxelS, int nLuxelT, float flHalfSize, CUtlVector< Vector > &tris, CUtlVector< Vector > &lines )
+{
+	if ( pick.m_bDisplacement )
+	{
+		GetDispLuxelArea( pick, nLuxelS, nLuxelT, flHalfSize, tris, lines );
+	}
+	else
+	{
+		GetFaceLuxelArea( pick, nLuxelS, nLuxelT, flHalfSize, tris, lines );
+	}
+}
+
+// The luxel's part, see-through yellow, and on its point a dot of its color, as
+// the text gives it, edged in black so it shows on a color like its own
+static void DrawPickedLuxel( const LightmapInfoPick_t &pick )
+{
+	int nLuxelS, nLuxelT;
+	GetPickedLuxel( pick, nLuxelS, nLuxelT );
+
+	CUtlVector< Vector > tris, lines;
+	GetLuxelArea( pick, nLuxelS, nLuxelT, 0.5f, tris, lines );
+	g_materialTranslucentSingleColor->ColorModulate( 1.0f, 0.75f, 0.0f );
+	g_materialTranslucentSingleColor->AlphaModulate( 0.3f );
+	DrawOverlayTriangles( tris, g_materialTranslucentSingleColor, false );
+	DrawOverlayLines( lines, 255, 192, 0 );
+
+	Vector vecColor;
+	if ( !GetLuxelColor( pick.m_SurfID, nLuxelS, nLuxelT, vecColor ) )
+		return;
+
+	tris.RemoveAll();
+	lines.RemoveAll();
+	GetLuxelArea( pick, nLuxelS, nLuxelT, 0.15f, tris, lines );
+
+	// Without the view's HDR exposure, which would brighten or darken it
+	CMatRenderContextPtr pRenderContext( materials );
+	Vector vecToneMapScale = pRenderContext->GetToneMappingScaleLinear();
+	pRenderContext->SetToneMappingScaleLinear( Vector( 1.0f, 1.0f, 1.0f ) );
+	DrawOverlayTriangles( tris, g_pMaterialDebugFlat, true, LinearToTexture( vecColor.x ), LinearToTexture( vecColor.y ), LinearToTexture( vecColor.z ) );
+	pRenderContext->SetToneMappingScaleLinear( vecToneMapScale );
+	DrawOverlayLines( lines, 0, 0, 0 );
+}
+
+//-----------------------------------------------------------------------------
+// mat_showlightmapinfo's drawing in the world: the face under the crosshair's
+// outline, and with mat_luxels on too, the luxel under it
+//-----------------------------------------------------------------------------
+void R_DrawLightmapInfoOverlays()
+{
+	if ( !mat_showlightmapinfo.GetBool() )
+		return;
+
+	const LightmapInfoPick_t &pick = PickLightmapFace();
+	if ( !IS_SURF_VALID( pick.m_SurfID ) )
+		return;
+
+	if ( mat_luxels.GetBool() )
+	{
+		DrawPickedLuxel( pick );
+	}
+	DrawPickedFaceOutline( pick );
 }

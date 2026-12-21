@@ -19,6 +19,10 @@
 #include "toolframework/itoolframework.h"
 #include "netconsole.h"
 #include "host_cmd.h"
+#include "r_local.h"
+#if defined( INCLUDE_ROCKETUI )
+#include "rocketui/rocketui.h"
+#endif
 
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -142,6 +146,7 @@ public:
 	virtual void	DrawNotify( void );
 	// Draws debug ( Con_NXPrintf ) areas
 	virtual void	DrawDebugAreas( void );
+	void			DrawLightmapInfo( void );
 	
 	int				ProcessNotifyLines( int &left, int &top, int &right, int &bottom, bool bDraw );
 
@@ -1381,6 +1386,11 @@ bool CConPanel::ShouldDraw()
 		bVisible = true;
 	}
 
+	if ( R_ShowLightmapInfo() )
+	{
+		bVisible = true;
+	}
+
 	return bVisible;
 }
 
@@ -1580,6 +1590,46 @@ void CConPanel::Paint()
 	DrawDebugAreas();
 
 	DrawNotify();	// only draw notify in game
+
+	DrawLightmapInfo();
+}
+
+//-----------------------------------------------------------------------------
+// mat_showlightmapinfo: down and to the right of the crosshair, on a dark box
+//-----------------------------------------------------------------------------
+void CConPanel::DrawLightmapInfo( void )
+{
+#if defined( INCLUDE_ROCKETUI )
+	// Not while a RocketUI menu has the mouse: the pause menu, options, the team
+	// and buy menus, chat. This panel is drawn after them, and would cover them.
+	if ( RocketUI() && RocketUI()->IsConsumingInput() )
+		return;
+#endif
+
+	char szLines[8][128];
+	int nLines = R_GetLightmapInfo( szLines, ARRAYSIZE( szLines ) );
+	if ( !nLines || !m_hFontFixed )
+		return;
+
+	wchar_t wszLines[8][128];
+	int nWide = 0;
+	for ( int i = 0; i < nLines; ++i )
+	{
+		V_UTF8ToUnicode( szLines[i], wszLines[i], sizeof( wszLines[i] ) );
+		nWide = MAX( nWide, DrawTextLen( m_hFontFixed, wszLines[i] ) );
+	}
+
+	int nTall = vgui::surface()->GetFontTall( m_hFontFixed ) + 1;
+	int x = videomode->GetModeWidth() / 2 + 32;
+	int y = videomode->GetModeHeight() / 2 + 32;
+
+	vgui::surface()->DrawSetColor( 0, 0, 0, 160 );
+	vgui::surface()->DrawFilledRect( x - 6, y - 4, x + nWide + 6, y + nLines * nTall + 4 );
+
+	for ( int i = 0; i < nLines; ++i )
+	{
+		DrawColoredText( m_hFontFixed, x, y + i * nTall, 255, 255, 255, 255, wszLines[i] );
+	}
 }
 
 //-----------------------------------------------------------------------------

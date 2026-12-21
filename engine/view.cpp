@@ -370,6 +370,9 @@ public:
 		// mat_showlightmappage: the surfaces on the page, anywhere on the map
 		Shader_DrawLightmapPageFlashThroughWalls();
 
+		// mat_showlightmapinfo: the face under the crosshair, and its luxel
+		R_DrawLightmapInfoOverlays();
+
 		CDebugOverlay::Draw3DOverlays();
 
 		// Render occlusion debugging info

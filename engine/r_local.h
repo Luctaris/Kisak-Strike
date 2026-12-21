@@ -42,6 +42,14 @@ SurfaceHandle_t R_LightVec (const Vector& start, const Vector& end, bool bUseLig
 // This is to allow us to do R_LightVec on a brush model
 void R_LightVecUseModel(model_t* pModel = 0);
 
+// mat_showlightmapinfo: whether it is on, and its text for the brush face under
+// the crosshair, one line in each of pszLines. Returns the number of lines.
+bool R_ShowLightmapInfo();
+int R_GetLightmapInfo( char (*pszLines)[128], int nMaxLines );
+// Outlines the face under the crosshair, and with mat_luxels on too, highlights
+// the luxel under it
+void R_DrawLightmapInfoOverlays();
+
 void R_InitStudio( void );
 void R_LoadSkys (void);
 void R_DecalInit ( void );
