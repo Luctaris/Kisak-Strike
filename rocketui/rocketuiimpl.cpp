@@ -372,9 +372,10 @@ bool RocketUIImpl::IsConsumingInput()
 
 void RocketUIImpl::EnableCursor(bool state)
 {
-    ConVarRef cl_mouseenable( "cl_mouseenable" );
-
-    cl_mouseenable.SetValue( !state );
+    // The client module has it, which is already gone when the game quits
+    ConVarRef cl_mouseenable( "cl_mouseenable", true );
+    if( cl_mouseenable.IsValid() )
+        cl_mouseenable.SetValue( !state );
 
     if( state )
         m_pLauncherMgr->ForceSystemCursorVisible();
