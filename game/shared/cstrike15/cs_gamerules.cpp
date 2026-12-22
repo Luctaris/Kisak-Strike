@@ -1888,7 +1888,7 @@ static void mpwarmuptime_f( IConVar *pConVar, const char *pOldString, float flOl
 }
 
 
-ConVar mp_verbose_changelevel_spew( "mp_verbose_changelevel_spew", "1", FCVAR_RELEASE );
+ConVar mp_verbose_changelevel_spew( "mp_verbose_changelevel_spew", "1", FCVAR_REPLICATED | FCVAR_RELEASE );
 
 ConVar mp_warmuptime( 
     "mp_warmuptime", 
@@ -2430,7 +2430,7 @@ ConVar mp_endmatch_votenextmap_keepcurrent(
 ConVar mp_endmatch_votenextleveltime(
 	"mp_endmatch_votenextleveltime",
 	"20",
-	FCVAR_RELEASE,
+	FCVAR_REPLICATED | FCVAR_RELEASE,
 	"If mp_endmatch_votenextmap is set, players have this much time to vote on the next map at match end." );
 	
 // music controls
