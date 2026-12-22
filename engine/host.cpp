@@ -5766,7 +5766,7 @@ void Host_Shutdown(void)
 	
 	TRACESHUTDOWN( g_GameEventManager.Shutdown() );
 
-#if !defined( DEDICATED )
+#if !defined( DEDICATED ) && !defined( NO_STEAM )
 	if ( !sv.IsDedicated() )
 	{
 		TRACESHUTDOWN( Steam3Client().Shutdown() );
@@ -5775,14 +5775,22 @@ void Host_Shutdown(void)
 
 	TRACESHUTDOWN( sv.Shutdown() );
 
-	TRACESHUTDOWN( NET_Shutdown() );
+	// NET_Init is only traced with -xlsp
+	if ( CommandLine()->FindParm( "-xlsp" ) != 0 )
+	{
+		TRACESHUTDOWN( NET_Shutdown() );
+	}
+	else
+	{
+		NET_Shutdown();
+	}
 
 	TRACESHUTDOWN( g_pSteamSocketMgr->Shutdown() );
 
 #ifndef DEDICATED
 	TRACESHUTDOWN( Key_Shutdown() );
 #if !defined( _X360 )
-	TRACESHUTDOWN( ShutdownMixerControls() );
+	ShutdownMixerControls();
 #endif
 #endif
 
