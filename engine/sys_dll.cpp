@@ -1382,6 +1382,17 @@ void LoadEntityDLLs( const char *szBaseDir, bool bServerOnly )
 		if ( g_ServerFactory && dladdr( (void *)g_ServerFactory, &dlInfo ) && dlInfo.dli_fname )
 		{
 			V_strncpy( szDllPath, dlInfo.dli_fname, sizeof( szDllPath ) );
+
+			// Shorten it to start from the folder that the mod's is in: ./csgo/bin/...
+			char szRootDir[ MAX_PATH ];
+			V_strncpy( szRootDir, com_gamedir, sizeof( szRootDir ) );
+			V_StripTrailingSlash( szRootDir );
+			V_StripFilename( szRootDir );
+			int nRootLen = V_strlen( szRootDir );
+			if ( nRootLen > 0 && !V_strncmp( dlInfo.dli_fname, szRootDir, nRootLen ) && dlInfo.dli_fname[ nRootLen ] == CORRECT_PATH_SEPARATOR )
+			{
+				V_snprintf( szDllPath, sizeof( szDllPath ), ".%s", dlInfo.dli_fname + nRootLen );
+			}
 		}
 #endif
 		Msg( "%s loaded for \"%s\"\n", szDllPath, (char *)serverGameDLL->GetGameDescription() );
