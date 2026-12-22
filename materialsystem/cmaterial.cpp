@@ -573,6 +573,9 @@ CMaterial::~CMaterial()
 
 	Uncache();
 
+	// Undo any artificial ref count: Bind added it, so nothing else will release it
+	ArtificialRelease();
+
 #if defined( DEVELOPMENT_ONLY ) || defined( ALLOW_TEXT_MODE )
 	static bool s_bTextMode = CommandLine()->HasParm( "-textmode" );
 #else
