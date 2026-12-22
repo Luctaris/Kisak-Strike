@@ -568,6 +568,12 @@ bool CKeyValuesSystem::GetKeyValuesExpressionSymbol( const char *name )
 #endif
 	}
 
+	// Only the Xbox controller code sets this, and it isn't in every build
+	if ( !V_stricmp( name, "INPUTSWAPAB" ) )
+	{
+		return false;
+	}
+
 	if ( !V_stricmp( name, "ENGLISH" ) ||
 		 !V_stricmp( name, "JAPANESE" ) ||
 		 !V_stricmp( name, "GERMAN" ) ||
