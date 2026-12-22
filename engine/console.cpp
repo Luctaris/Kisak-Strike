@@ -605,7 +605,10 @@ void ConsoleLogManager::RemoveConsoleLogFile()
 {
 	// Make sure the log file is closed before we try deleting it.
 	CloseFileIfOpen();
-	g_pFileSystem->RemoveFile( GetConsoleLogFilename(), "GAME" );
+	if ( g_pFileSystem->FileExists( GetConsoleLogFilename(), "GAME" ) )
+	{
+		g_pFileSystem->RemoveFile( GetConsoleLogFilename(), "GAME" );
+	}
 }
 
 bool ConsoleLogManager::ReadConsoleLogFile( CUtlBuffer& buf )
