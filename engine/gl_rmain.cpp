@@ -821,7 +821,10 @@ void CRender::EndUpdateLightmaps( void )
 	if ( --m_iLightmapUpdateDepth == 0 )
 	{
 		VPROF_BUDGET( "EndUpdateLightmaps", VPROF_BUDGETGROUP_DLIGHT_RENDERING );
-		if ( g_LightmapUpdateList.Count() && r_dynamiclighting.GetBool() && !r_unloadlightmaps.GetBool() )
+		// The lightmaps are built from the luxels, so not once r_unloadlightmaps has
+		// freed them. Not by the cvar: it may have changed since the map loaded.
+		if ( g_LightmapUpdateList.Count() && r_dynamiclighting.GetBool() &&
+			host_state.worldbrush && !host_state.worldbrush->m_bUnloadedAllLightmaps )
 		{
 			VPROF_("R_BuildLightmapUpdateList", 1, VPROF_BUDGETGROUP_DLIGHT_RENDERING, false, 0);
 			R_BuildLightmapUpdateList();

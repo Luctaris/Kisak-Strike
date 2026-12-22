@@ -375,6 +375,20 @@ static void ComputeLightmapColorFromAverage( msurfacelighting_t *pLighting, bool
 }
 
 //-----------------------------------------------------------------------------
+// Whether the faces' luxels are still in memory. Once the lightmaps are in their
+// pages, r_unloadlightmaps 1 frees all of them and r_keepstyledlightmapsonly 1
+// most. Each face keeps its average colors, one for each style, and its samples
+// pointer is left pointing at those, so that can't tell. What r_unloadlightmaps
+// did is kept with the map, as the cvar may have changed since it loaded.
+//-----------------------------------------------------------------------------
+static bool LuxelsInMemory()
+{
+	if ( host_state.worldbrush && host_state.worldbrush->m_bUnloadedAllLightmaps )
+		return false;
+	return g_bHunkAllocLightmaps || !r_keepstyledlightmapsonly.GetBool();
+}
+
+//-----------------------------------------------------------------------------
 // Computes the lightmap color at a particular point
 //-----------------------------------------------------------------------------
 static void ComputeLightmapColor( SurfaceHandle_t surfID, int ds, int dt, bool bUseLightStyles, Vector& c )
@@ -394,7 +408,7 @@ static void ComputeLightmapColor( SurfaceHandle_t surfID, int ds, int dt, bool b
 	}
 
 
-	if ( !g_bHunkAllocLightmaps && r_keepstyledlightmapsonly.GetBool() )
+	if ( !LuxelsInMemory() )
 	{
 		// lightmap data is gone, can only fallback to an apporximate
 		ComputeLightmapColorFromAverage( pLighting, bUseLightStyles, c );
@@ -1087,11 +1101,12 @@ static void GetPickedLuxel( const LightmapInfoPick_t &pick, int &nLuxelS, int &n
 }
 
 // A luxel's color, in linear light, with all its styles at their current
-// brightness. False when the face's luxels aren't kept after loading.
+// brightness. False when the face has no luxels, or they were freed after
+// loading.
 static bool GetLuxelColor( SurfaceHandle_t surfID, int nLuxelS, int nLuxelT, Vector &vecColor )
 {
 	msurfacelighting_t *pLighting = SurfaceLighting( surfID );
-	if ( !pLighting->m_pSamples || ( !g_bHunkAllocLightmaps && r_keepstyledlightmapsonly.GetBool() ) )
+	if ( !pLighting->m_pSamples || !LuxelsInMemory() )
 		return false;
 
 	vecColor.Init( 0.0f, 0.0f, 0.0f );
