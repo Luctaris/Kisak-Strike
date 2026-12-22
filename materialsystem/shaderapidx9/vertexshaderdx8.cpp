@@ -990,6 +990,13 @@ void CShaderManager::Shutdown()
 		SaveShaderCache("glshaders.cfg");
 #endif
 	}
+
+	// DestroyAllShaders leaves them on OpenGL, so the GL device lists them as
+	// leaked when it's destroyed next: say that they're left on purpose
+	if ( m_VertexShaderDict.Count() || m_PixelShaderDict.Count() )
+	{
+		Msg( "OpenGL: shaders are left to be freed with the device, as intended, so the shader leak counts that follow are expected\n" );
+	}
 #endif
 
 	DestroyAllShaders();
