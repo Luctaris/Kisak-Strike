@@ -910,6 +910,12 @@ void CBaseFileSystem::Shutdown()
 #endif
 
 	RemoveAllSearchPaths();
+
+#ifdef SUPPORT_VPK
+	// Free the VPK files, which closes the archive files they read from
+	m_VPKFiles.PurgeAndDeleteElements();
+#endif
+
 	Trace_DumpUnclosedFiles();
 
 #if defined( _PS3 )
