@@ -180,6 +180,13 @@ bool CMemoryStack::Init( const char *pszAllocOwner, unsigned maxSize, unsigned c
 	}
 
 #else
+	// Alloc rounds each size up to the alignment, so round this one up too, or
+	// filling the stack to maxSize fails: with no virtual memory there is none to
+	// commit past it. (Above, it is rounded up to the commit increment.)
+	if ( m_alignment )
+	{
+		m_maxSize = AlignValue( m_maxSize, m_alignment );
+	}
 	m_pBase = (byte*)MemAlloc_AllocAligned( m_maxSize, alignment ? alignment : 1 );
 	m_pNextAlloc = m_pBase;
 	m_pCommitLimit = m_pBase + m_maxSize;
