@@ -164,8 +164,11 @@ CTextWindow::~CTextWindow()
 {
 	g_pInputSystem->SetSteamControllerMode( NULL, this );
 
-	// remove temp file again
-	g_pFullFileSystem->RemoveFile( TEMP_HTML_FILE, "DEFAULT_WRITE_PATH" );
+	// remove temp file again, if a page was written to it
+	if ( g_pFullFileSystem->FileExists( TEMP_HTML_FILE, "DEFAULT_WRITE_PATH" ) )
+	{
+		g_pFullFileSystem->RemoveFile( TEMP_HTML_FILE, "DEFAULT_WRITE_PATH" );
+	}
 }
 
 void CTextWindow::Reset( void )
