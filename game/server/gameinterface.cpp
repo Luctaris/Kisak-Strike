@@ -980,6 +980,8 @@ void CServerGameDLL::DLLShutdown( void )
 	g_pGameSaveRestoreBlockSet->RemoveBlockHandler( GetPhysSaveRestoreBlockHandler() );
 	g_pGameSaveRestoreBlockSet->RemoveBlockHandler( GetEntitySaveRestoreBlockHandler() );
 
+	// This module has its own particle manager, which loads particle materials too
+	g_pParticleSystemMgr->UncacheAllParticleSystems();
 	g_pParticleSystemMgr->Shutdown();
 
 	char *pFilename = g_TextStatsMgr.GetStatsFilename();
