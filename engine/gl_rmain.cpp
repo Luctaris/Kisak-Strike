@@ -1101,19 +1101,28 @@ void DrawLightmapPage( int lightmapPageID )
 	float s = 1.0f;
 	float t = 1.0f;
 
+	// The material shows the page times its base texture, dev/twenty: flat 20% grey
+	// with "20%" written in the middle. Every corner samples the texture's corner,
+	// which is plain grey. Left out, texture coordinate 0 would be whatever the
+	// dynamic mesh's last user left there: parts of the page then darken with the
+	// text, and change from frame to frame and with the view.
 	// texcoord 1 is lightmaptexcoord for fixed function.
+	meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
 	meshBuilder.TexCoord2f( 1, 0.0f, 0.0f );
 	meshBuilder.Position3f( x, y, 0.0f );
 	meshBuilder.AdvanceVertex();
 
+	meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
 	meshBuilder.TexCoord2f( 1, s, 0.0f );
 	meshBuilder.Position3f( x+lightmapPageWidth, y, 0.0f );
 	meshBuilder.AdvanceVertex();
 
+	meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
 	meshBuilder.TexCoord2f( 1, s, t );
 	meshBuilder.Position3f( x+lightmapPageWidth, y+lightmapPageHeight, 0.0f );
 	meshBuilder.AdvanceVertex();
 
+	meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
 	meshBuilder.TexCoord2f( 1, 0.0f, t );
 	meshBuilder.Position3f( x, y+lightmapPageHeight, 0.0f );
 	meshBuilder.AdvanceVertex();
