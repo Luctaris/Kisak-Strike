@@ -458,6 +458,22 @@ static bool FileSystem_GetBaseDir( char *baseDir, int baseDirLen )
 #else
 	if ( FileSystem_GetExecutableDir( baseDir, baseDirLen ) )
 	{
+#ifdef PLATFORM_64BITS
+		// A 64-bit build's executable dir is the platform folder in bin, such as
+		// bin/linux64, so leave that first: the base dir is the folder bin is in
+	#if defined( _WIN64 )
+		const char *pPlatPath = "x64";
+	#elif defined( OSX )
+		const char *pPlatPath = "osx64";
+	#elif defined( LINUX )
+		const char *pPlatPath = "linux64";
+	#endif
+		V_StripTrailingSlash( baseDir );
+		if ( !V_stricmp( V_UnqualifiedFileName( baseDir ), pPlatPath ) )
+		{
+			Q_StripFilename( baseDir );
+		}
+#endif
 		Q_StripFilename( baseDir );
 		return true;
 	}
