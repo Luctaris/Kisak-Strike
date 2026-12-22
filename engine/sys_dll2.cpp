@@ -119,6 +119,12 @@ SteamPS3Params_t g_EngineSteamPS3Params;
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// The game's name in capitals, which Valve's build defined, for the name of the
+// environment variable that sets the USRLOCAL path: USRLOCALCSGO
+#ifndef VPCGAMECAPS
+#define VPCGAMECAPS CSGO
+#endif
+
 
 //-----------------------------------------------------------------------------
 // Globals
