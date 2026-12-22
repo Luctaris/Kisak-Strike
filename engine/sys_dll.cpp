@@ -70,6 +70,8 @@
 #elif defined( _PS3 )
 #include "ps3/ps3_console.h"
 #include "sys/tty.h"
+#elif defined( POSIX )
+#include <dlfcn.h>
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -1367,7 +1369,22 @@ void LoadEntityDLLs( const char *szBaseDir, bool bServerOnly )
 
 	if ( serverGameDLL )
 	{
-		Msg("Game.dll loaded for \"%s\"\n", (char *)serverGameDLL->GetGameDescription());
+		// The file the module came from: the file system looks in more than one
+		// folder. Otherwise the name asked for, with the extension the loader adds.
+		char szDllPath[ MAX_PATH ];
+		V_strncpy( szDllPath, szDllFilename, sizeof( szDllPath ) );
+		if ( !V_stristr( szDllPath, DLL_EXT_STRING ) )
+		{
+			V_strncat( szDllPath, DLL_EXT_STRING, sizeof( szDllPath ) );
+		}
+#if defined( POSIX ) && !defined( _PS3 )
+		Dl_info dlInfo;
+		if ( g_ServerFactory && dladdr( (void *)g_ServerFactory, &dlInfo ) && dlInfo.dli_fname )
+		{
+			V_strncpy( szDllPath, dlInfo.dli_fname, sizeof( szDllPath ) );
+		}
+#endif
+		Msg( "%s loaded for \"%s\"\n", szDllPath, (char *)serverGameDLL->GetGameDescription() );
 	}
 }
 
