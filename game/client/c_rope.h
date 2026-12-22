@@ -268,6 +268,7 @@ public:
 	virtual void				SetHolidayLightMode( bool bHoliday ) = 0;
 	virtual bool				IsHolidayLightMode( void ) = 0;
 	virtual int					GetHolidayLightStyle( void ) = 0;
+	virtual void				Shutdown( void ) = 0;
 };
 
 IRopeManager *RopeManager();

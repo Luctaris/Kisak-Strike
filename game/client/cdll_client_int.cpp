@@ -1828,6 +1828,7 @@ CEG_NOINLINE void CHLClient::Shutdown( void )
 	VGui_Shutdown();
 	
 	ParticleMgr()->Term();
+	g_pParticleSystemMgr->Shutdown();
 	
 #ifdef USE_BLOBULATOR
 	Blobulator::ShutdownBlob();

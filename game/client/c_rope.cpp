@@ -164,6 +164,8 @@ public:
 	void SetHolidayLightMode( bool bHoliday ) { m_bDrawHolidayLights = bHoliday; }
 	bool IsHolidayLightMode( void );
 	int GetHolidayLightStyle( void );
+
+	void Shutdown( void );
 	
 	enum { MAX_ROPE_RENDERCACHE	= 128 };
 
@@ -223,6 +225,18 @@ CRopeManager::CRopeManager()
 CRopeManager::~CRopeManager()
 {
 	m_aRenderCache.Purge();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Release the shadow depth material that the first rope loaded
+//-----------------------------------------------------------------------------
+void CRopeManager::Shutdown( void )
+{
+	if ( g_pSplineCableShadowdepth )
+	{
+		g_pSplineCableShadowdepth->DecrementReferenceCount();
+		g_pSplineCableShadowdepth = NULL;
+	}
 }
 
 //-----------------------------------------------------------------------------

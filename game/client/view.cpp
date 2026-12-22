@@ -15,6 +15,7 @@
 #include "prediction.h"
 #include "viewrender.h"
 #include "c_te_legacytempents.h"
+#include "c_rope.h"
 #include "cl_mat_stub.h"
 #include "tier0/vprof.h"
 #include "iclientvehicle.h"
@@ -364,8 +365,12 @@ void CViewRender::Shutdown( void )
 	m_UnderWaterOverlayMaterial.Shutdown();
 	m_WhiteMaterial.Shutdown();
 
+	extern CMaterialReference g_material_WriteZ;
+	g_material_WriteZ.Shutdown();
+
 	beams->ShutdownBeams();
 	tempents->Shutdown();
+	RopeManager()->Shutdown();
 }
 
 
