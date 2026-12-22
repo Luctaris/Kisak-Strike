@@ -2405,11 +2405,6 @@ void CModAppSystemGroup::PostShutdown()
 
 void CModAppSystemGroup::Destroy() 
 {
-	if ( g_pMatchFramework )
-	{
-		TRACESHUTDOWN( g_pMatchFramework->Shutdown() );
-	}
-
 	// unload game and client .dlls
 	ServerDLL_Unload();
 #ifndef DEDICATED
