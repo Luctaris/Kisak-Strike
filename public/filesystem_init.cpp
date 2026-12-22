@@ -312,6 +312,15 @@ void AddGameBinDir( IFileSystem *pFileSystem, const char *pLocation, bool bForce
 {
 	char temp[MAX_PATH];
 	Q_snprintf( temp, sizeof(temp), "%s%cbin", pLocation, CORRECT_PATH_SEPARATOR );
+#if defined( POSIX ) && defined( PLATFORM_64BITS )
+	// 64-bit builds keep the game's modules in its bin's platform folder, as they
+	// do the engine's (FileSystem_GetExecutableDir), and nothing in bin itself
+#if defined( LINUX )
+	Q_strncat( temp, CORRECT_PATH_SEPARATOR_S "linux64", sizeof(temp), COPY_ALL_CHARACTERS );
+#else
+	Q_strncat( temp, CORRECT_PATH_SEPARATOR_S "osx64", sizeof(temp), COPY_ALL_CHARACTERS );
+#endif
+#endif
 	pFileSystem->AddSearchPath( temp, "GAMEBIN", bForceHead ? PATH_ADD_TO_HEAD : PATH_ADD_TO_TAIL );
 }
 
