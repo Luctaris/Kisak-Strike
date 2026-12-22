@@ -5547,6 +5547,12 @@ void CMaterialSystem::UnbindMaterial( IMaterial *pMaterial )
 	Assert( (pMaterial == NULL) || ((IMaterialInternal *)pMaterial)->IsRealTimeVersion() );
 	if ( m_HardwareRenderContext.GetCurrentMaterial() == pMaterial )
 	{
+		// The error material isn't loaded until it's needed. Load it here, or Bind
+		// warns about it as if something had drawn with it without loading it.
+		if ( g_pErrorMaterial && !g_pErrorMaterial->IsPrecached() )
+		{
+			g_pErrorMaterial->Precache();
+		}
 		m_HardwareRenderContext.Bind( g_pErrorMaterial, NULL );
 	}
 }
