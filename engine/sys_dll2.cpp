@@ -2405,6 +2405,13 @@ void CModAppSystemGroup::PostShutdown()
 
 void CModAppSystemGroup::Destroy() 
 {
+	// Host_Shutdown does this for the client, but on a dedicated server it runs
+	// after this, when g_pMatchFramework is already cleared
+	if ( g_pMatchFramework && IsServerOnly() )
+	{
+		TRACESHUTDOWN( g_pMatchFramework->Shutdown() );
+	}
+
 	// unload game and client .dlls
 	ServerDLL_Unload();
 #ifndef DEDICATED
