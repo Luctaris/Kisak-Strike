@@ -1300,8 +1300,9 @@ bool CGameServer::IsPausable( void ) const
 void CGameServer::Shutdown( void )
 {
     m_bIsLevelMainMenuBackground = false;
+    const bool bWasActive = IsActive();
 
-    if ( IGameEvent *event = g_GameEventManager.CreateEvent( "server_pre_shutdown" ) )
+    if ( IGameEvent *event = bWasActive ? g_GameEventManager.CreateEvent( "server_pre_shutdown" ) : NULL )
     {
         event->SetString( "reason", "quit" );
         g_GameEventManager.FireEvent( event );
@@ -1312,7 +1313,7 @@ void CGameServer::Shutdown( void )
     // Actually performs a shutdown.
     framesnapshotmanager->LevelChanged();
 
-    if ( IGameEvent *event = g_GameEventManager.CreateEvent( "server_shutdown" ) )
+    if ( IGameEvent *event = bWasActive ? g_GameEventManager.CreateEvent( "server_shutdown" ) : NULL )
     {
         event->SetString( "reason", "quit" );
         g_GameEventManager.FireEvent( event );
